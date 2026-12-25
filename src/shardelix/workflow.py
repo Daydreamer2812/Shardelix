@@ -63,7 +63,7 @@ def _generate_case(root,files,conf,update,browser=False,source_preview=None):
     update("Generating shuffled fragments")
     generate(src,case,n,cut,int(conf.get("seed",42)),rotations,angle_mode=angle,missing=missing,sampling=sampling,grid=grid)
     del src
-    meta=json.loads((case/"case.json").read_text())
+    meta=json.loads((case/"case.json").read_text(encoding="utf-8"))
     return meta,case,out,{"preferred_size":[initial[1],initial[0]],"auto_fitted":resized,"grid":list(grid) if grid else None,"thin_cells":bool(grid and min(h//grid[0],w//grid[1])<2)}
 
 def _public_archive(case,out):
@@ -123,11 +123,11 @@ def _evaluate_external(case,out,meta,truth_dir,browser,allow_rotation):
         reference=out/"source.png" if (out/"source.png").exists() else None
         # Verify the pose archive belongs to these fragment IDs and canvas; no silent partial scoring.
         if meta is not None and (case/"evaluation/ground_truth.json").exists():
-            t=json.loads((case/"evaluation/ground_truth.json").read_text())
+            t=json.loads((case/"evaluation/ground_truth.json").read_text(encoding="utf-8"))
             poses=t.get("poses",{})
             ids={p.stem for p in (case/"pieces").iterdir()}
             manifest_path=case/"evaluation/fragment_manifest.json"
-            manifest=json.loads(manifest_path.read_text()) if manifest_path.exists() else None
+            manifest=json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else None
             actual={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((case/"pieces").iterdir())}
             if (not isinstance(poses,dict) or set(poses)!=ids or t.get("case",{}).get("height")!=meta["height"]
                     or t.get("case",{}).get("width")!=meta["width"] or manifest!=actual):
@@ -384,8 +384,8 @@ def _digital_case(root,files,conf,update,browser=False,truth_dir=None,detected=N
         try:_evaluate_external(case,out,meta,truth_dir,browser,rotations)
         except Exception as exc:
             json_write(out/"comparison.json",{"warning":"Reference evaluation failed: "+str(exc)[:300],"pose_evaluated":False})
-    d=json.loads((out/"diagnostics.json").read_text())
-    m=json.loads((out/"metrics.json").read_text()) if (out/"metrics.json").exists() else None
+    d=json.loads((out/"diagnostics.json").read_text(encoding="utf-8"))
+    m=json.loads((out/"metrics.json").read_text(encoding="utf-8")) if (out/"metrics.json").exists() else None
     _public_archive(case,out)
     d["workflow_elapsed_seconds"]=time.perf_counter()-started
     d["performance_profile"]=profile or "legacy"
@@ -477,4 +477,4 @@ def run_job(root:Path,conf,notify=lambda s:None,*,browser=False):
     shutil.rmtree(root/"runs",ignore_errors=True)
     return {"state":"done","stage":"Benchmark complete" if batch else "Reconstruction exported",
             "diagnostics":{k:v for k,v in d.items() if k in ("algorithm","runtime_seconds","status","placed","piece_count","rendered_piece_count","not_rendered","coverage","collision_pixels","render_collision_pixels","identical_piece_count","sparse_high_consensus","reciprocal_seam_fraction","expected_count","missing_count","angle_mode","sampling","available_piece_recovery","normalization_seconds","index_mode","index_fallback_used","index_query_seconds","retrieval_seconds","assembly_seconds","performance_profile","process_peak_rss_mib","workflow_elapsed_seconds","frame_anchor_status","multigap_status","extra_verification","compute_backend","fast_rescue_v13","import_geometry_mode","import_geometry","input_detection","scan","matching_reference_used","accuracy_verified","matching_backend","micro_rescue","orientation_ambiguous")},
-            "metrics":m,"comparison":json.loads((result/"comparison.json").read_text()) if (result/"comparison.json").exists() else None,"benchmark":rows if batch else None,"files":sorted(p.name for p in result.iterdir() if p.name in DOWNLOADS)}
+            "metrics":m,"comparison":json.loads((result/"comparison.json").read_text(encoding="utf-8")) if (result/"comparison.json").exists() else None,"benchmark":rows if batch else None,"files":sorted(p.name for p in result.iterdir() if p.name in DOWNLOADS)}

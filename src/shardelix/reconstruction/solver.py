@@ -85,6 +85,35 @@ def _solve_baseline(pieces,shape,cut="random",grid=None,rotations=False,
         if not grid and cut in {"jagged","wavy","jigsaw","random"} and len(poses)==len(pieces) and score>.98:
             break
     score,poses,diag=best
+    if (not grid and not rotations and 3<=len(pieces)<=64
+            and len(poses)<max(3,int(np.ceil(.75*len(pieces))))
+            and len({pieces[k].rgba.tobytes() for k in range(min(4,len(pieces)))})>=min(3,len(pieces))):
+        from shardelix.reconstruction.irregular.scan import _shape,_merge
+        from shardelix.reconstruction.irregular.robust_edge import robust_edges
+        shapes=[_shape(p,2.) for p in pieces]
+        redges,rstats=robust_edges(pieces,shapes)
+        if redges:
+            rgroups,_=_merge(shapes,redges)
+            main_g=rgroups[0]
+            if len(main_g)>len(poses):
+                xs=[t[0] for _,t in main_g.values()];ys=[t[1] for _,t in main_g.values()]
+                min_x,min_y=min(xs),min(ys)
+                # Shift component into non-negative canvas coordinates
+                max_x=max(t[0]-min_x+pieces[idx].rgba.shape[1] for idx,(_,t) in main_g.items())
+                max_y=max(t[1]-min_y+pieces[idx].rgba.shape[0] for idx,(_,t) in main_g.items())
+                pad_x=max(0,(shape[1]-int(round(max_x)))//2)
+                pad_y=max(0,(shape[0]-int(round(max_y)))//2)
+                rposes={
+                    pieces[idx].id:Pose(
+                        int(np.clip(round(t[0]-min_x)+pad_x,0,max(0,shape[1]-pieces[idx].rgba.shape[1]))),
+                        int(np.clip(round(t[1]-min_y)+pad_y,0,max(0,shape[0]-pieces[idx].rgba.shape[0]))),
+                        0,
+                    )
+                    for idx,(_,t) in main_g.items()
+                }
+                rscore=objective(pieces,rposes,shape)
+                poses=rposes;score=rscore
+                diag={**diag,"algorithm":"signed-offset-shell-consensus","signed_offset_recovery":rstats}
     return poses,{**diag,"mode":mode,"runtime_seconds":time.perf_counter()-start,
                   "source_reference_used":False,"auto_tune":auto_tune,"trials":trials,
                   "blind_objective":score}
