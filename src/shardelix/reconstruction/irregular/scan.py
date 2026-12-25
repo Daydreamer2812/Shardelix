@@ -684,11 +684,33 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
     if gap_recovery and not gap_allowed:recovery["reason"]="Estimated gap descriptor / verification workspace exceeds the profile resource budget"
     report["gap_recovery"]=recovery
     assembly_model="gap-aware" if recovery["selected"] else contact_model
+    signed_offset={"attempted":False,"selected":False}
+    weak_exact=weak_small or (len(joins)>0 and weak_contacts>=max(1,math.ceil(.25*len(joins))))
+    if (gap_recovery and gap_allowed and profile!="fast" and 3<=n<=64
+            and hasattr(shapes[0],"points")
+            and (weak_exact or not recovery["selected"] and len(groups[0])<math.ceil(.85*n))
+            and len({pieces[k].rgba.tobytes() for k in range(min(4,n))})>=min(3,n)):
+        from shardelix.reconstruction.irregular.robust_edge import robust_edges
+        update("Running signed-offset boundary and shadow-invariant recovery")
+        redges,rstats=robust_edges(pieces,shapes)
+        signed_offset.update(rstats,attempted=True)
+        if redges:
+            rgroups,rjoins=_merge(shapes,redges)
+            corroborated=sum((q.get("cycles_3",0)+q.get("cycles_4",0))>0 for q in rjoins)
+            signed_offset.update(largest_component=len(rgroups[0]),corroborated_joins=corroborated)
+            better_than_weak=weak_exact and not recovery["selected"] and len(rgroups[0])>=max(3,math.ceil(.75*n))
+            if (corroborated>=2 or len(rgroups[0])>=math.ceil(.85*n)) and (len(rgroups[0])>len(groups[0]) or better_than_weak):
+                groups,joins=rgroups,rjoins
+                assembly_model="signed-offset-shell-consensus"
+                signed_offset["selected"]=True
+                recovery["selected"]=False
+    report["signed_offset_recovery"]=signed_offset
     deep={"attempted":False,"selected":False}
     # This high-quality route is bounded and is activated automatically when
     # the normal solver remains sparse. Keep routine intact cases fast.
-    if gap_recovery and deep_recovery and gap_allowed and 2<=n and hasattr(shapes[0],"points") and (
-          deep_recovery=="always" or (recovery["attempted"] and (weak_small or exact_size<max(2,math.ceil(.60*n))))):
+    if (gap_recovery and deep_recovery and gap_allowed and 2<=n and hasattr(shapes[0],"points")
+            and not (signed_offset["selected"] and len(groups[0])>=math.ceil(.85*n))
+            and (deep_recovery=="always" or (recovery["attempted"] and (weak_small or exact_size<max(2,math.ceil(.60*n)))))):
         from shardelix.reconstruction.irregular.continuation import recover
         try_offsets=(not recovery["selected"] and
                      (exact_size<math.ceil(.60*n) or weak_contacts>=max(1,math.ceil(.5*len(joins)))))
@@ -710,6 +732,7 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
                 deep["selected"]=True
                 deep["selection_reason"]="rounded damaged population; confidence before component size" if rounded_damage else ("verified curved offset seams" if offset_verified else "corroborated component")
                 recovery["selected"]=False
+                signed_offset["selected"]=False
     # Do not fall back to isolated approximate-contact pairs merely because
     # a sparse damaged search returned no corroborated seam. In particular,
     # a lack of exact lattice evidence and an empty independent verification
@@ -726,7 +749,7 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
     main=groups[0]
     if len(groups)>1:
         report["warnings"].append(f"Only the selected connected group ({len(main)}/{n} fragments) is rendered in the main image. Remaining groups are unanchored; missing material or distractors may prevent reliable joins.")
-    collision,coverage,wh=_render(shapes,main,out,pixel_cap,lattice=lattice_only and not recovery["selected"] and not deep["selected"])
+    collision,coverage,wh=_render(shapes,main,out,pixel_cap,lattice=lattice_only and not recovery["selected"] and not deep["selected"] and not signed_offset["selected"])
     json_write(out/"unanchored_components.json",[[shapes[i].fragment.id for i in g] for g in groups[1:]])
     def component_records(gs,js):
         records=[]
@@ -767,11 +790,11 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
         preview.paste(im,(x,y),im);draw.text(((i%cols)*tile+6,(i//cols+1)*tile-17),p.id,fill=(40,55,45))
     preview.save(out/"fragments_preview.png")
     json_write(out/"scan_report.json",report)
-    d={"algorithm":"physical-scan-classical-continuation" if deep["selected"] else ("physical-scan-gap-aware-se2" if recovery["selected"] else "physical-scan-lattice" if lattice_only else "physical-scan-sparse-hybrid-se2" if large else "physical-scan-se2-experimental"),"status":"unverified" if len(main)==len(pieces) else "partial",
+    d={"algorithm":"physical-scan-signed-offset-se2" if signed_offset["selected"] else ("physical-scan-classical-continuation" if deep["selected"] else ("physical-scan-gap-aware-se2" if recovery["selected"] else "physical-scan-lattice" if lattice_only else "physical-scan-sparse-hybrid-se2" if large else "physical-scan-se2-experimental")),"status":"unverified" if len(main)==len(pieces) else "partial",
        "placed":len(main),"piece_count":len(pieces),"coverage":coverage,"render_collision_pixels":collision,
        "available_piece_recovery":len(main)/len(pieces),"runtime_seconds":time.perf_counter()-started,
        "accuracy_verified":False,"orientation_ambiguous":True,
-       "scan":{"kind":"irregular-fragments","gap_recovery":recovery,"deep_recovery":deep,"input_images":report["input_images"],"detected_pieces":len(pieces),"components":len(groups),"lattice":lattice,"spatial_merge":spatial,"pair_search":report["pair_search"],"searched_pairs":searched,"possible_pairs":n*(n-1)//2,
+       "scan":{"kind":"irregular-fragments","gap_recovery":recovery,"deep_recovery":deep,"signed_offset_recovery":signed_offset,"input_images":report["input_images"],"detected_pieces":len(pieces),"components":len(groups),"lattice":lattice,"spatial_merge":spatial,"pair_search":report["pair_search"],"searched_pairs":searched,"possible_pairs":n*(n-1)//2,
                "warnings":report["warnings"],"common_scale":report["common_scale"],"resource_budget":memory_budget.describe(),"accuracy_verified":False}}
     json_write(out/"diagnostics.json",d)
     return d
