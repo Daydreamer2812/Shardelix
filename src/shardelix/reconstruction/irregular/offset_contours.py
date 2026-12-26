@@ -13,11 +13,11 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from shardelix.reconstruction.common import Fragment
-from shardelix.reconstruction.irregular.scan import _shape, _descriptor, _pair_vectorized, _overlap
+from shardelix.reconstruction.irregular.scan import _shape, _descriptor, _pair_vectorized, _overlap, _indexed_pairs
 from shardelix.reconstruction.irregular.eroded import _longest_run
 
 
-def offset_hypotheses(shapes, radius):
+def offset_hypotheses(shapes, radius, *, sparse_keep=None):
     """Return rigid hypotheses in original, unexpanded fragment coordinates."""
     pad = radius + 3
     work = []
@@ -31,15 +31,18 @@ def offset_hypotheses(shapes, radius):
     scales = (10, 16, 24, 32)
     forward = [[_descriptor(s.points, k) for k in scales] for s in work]
     reverse = [[_descriptor(s.points, k, True) for k in scales] for s in work]
+    if sparse_keep is not None:
+        pairs = _indexed_pairs(work, forward, reverse, scales, keep=sparse_keep)
+    else:
+        pairs = [(i, j) for i in range(len(work)) for j in range(i + 1, len(work))]
     out = []
-    for i, a in enumerate(work):
-        for j in range(i + 1, len(work)):
-            for score, R, t, info in _pair_vectorized(a, work[j], forward[i], reverse[j], 2.7):
-                # Convert from the common padded coordinate origin to the
-                # measured raster coordinate origin; no scale change.
-                t = t + (R - np.eye(2)) @ np.full(2, pad)
-                if _overlap(shapes[i], shapes[j], R, t) <= .025:
-                    out.append((score, i, j, R, t, {**info, "offset_radius_px": radius}))
+    for i, j in pairs:
+        for score, R, t, info in _pair_vectorized(work[i], work[j], forward[i], reverse[j], 2.7):
+            # Convert from the common padded coordinate origin to the
+            # measured raster coordinate origin; no scale change.
+            t = t + (R - np.eye(2)) @ np.full(2, pad)
+            if _overlap(shapes[i], shapes[j], R, t) <= .025:
+                out.append((score, i, j, R, t, {**info, "offset_radius_px": radius}))
     return out
 
 
@@ -134,13 +137,17 @@ def offset_recovery(shapes, fields, max_gap, budget, update=lambda _: None):
     base = max(2, min(4, round(median*.035)))
     radii = [r for r in range(base, base*5, base) if 2*r <= max_gap+4]
     pair_work = n*(n-1)//2*len(radii)
-    # This exhaustive offset preflight limits *work*, not the input archive.
-    # The main sparse continuation route remains available on larger cases.
+    # Use exact all-pairs for small sets and sparse contour+color shortlist
+    # retrieval for medium sets (up to 256 fragments) within the pair budget.
     pair_cap = min(1200, budget.gap_pair_budget)
+    sparse_keep = None
+    if pair_work > pair_cap and n <= 256 and radii:
+        sparse_keep = max(2, min(4, pair_cap // max(1, n * len(radii))))
+        pair_work = min(pair_work, n * sparse_keep * len(radii) // 2 + 1)
     pixels = sum((s.fragment.mask.shape[0]+2*(base*4+3)) *
                  (s.fragment.mask.shape[1]+2*(base*4+3)) for s in shapes)
-    diag = {"attempted": False, "pair_work": pair_work, "pair_budget": pair_cap, "radii_px": radii}
-    if pair_work > pair_cap or pixels*96 > budget.memory_bytes//3:
+    diag = {"attempted": False, "pair_work": pair_work, "pair_budget": pair_cap, "radii_px": radii, "sparse_keep": sparse_keep}
+    if pair_work > max(pair_cap, 2400 if sparse_keep is not None else pair_cap) or n > 256 or pixels*96 > budget.memory_bytes//3:
         return [], {**diag, "reason": "offset search budget"}
     if not radii:
         return [], {**diag, "reason": "insufficient gap range"}
@@ -148,7 +155,9 @@ def offset_recovery(shapes, fields, max_gap, budget, update=lambda _: None):
     hypotheses = 0
     for radius in radii:
         update(f"Testing lost-boundary offset {radius} px")
-        candidates = offset_hypotheses(shapes, radius)
+        candidates = offset_hypotheses(shapes, radius, sparse_keep=sparse_keep)
+        if sparse_keep is not None and len(candidates) > 350:
+            candidates = sorted(candidates, key=lambda c: -c[0])[:350]
         hypotheses += len(candidates)
         for _, i, j, R, t, info in candidates:
             q = verify_offset(shapes[i], shapes[j], fields[i], fields[j], R, t, max_gap, info)

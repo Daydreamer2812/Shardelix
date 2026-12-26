@@ -41,6 +41,14 @@ def loop_votes(idx,batch=65536):
 
 def reciprocal_links(idx,costs,rows,margin):
     support=loop_votes(idx);m,keep=idx.shape
+    from shardelix.native_core import reciprocal_links as _native_links
+    native=_native_links(idx,support,margin)
+    if native is not None:
+        if not len(native):return []
+        a=native[:,0];b=native[:,1];lp=native[:,2];ra=native[:,3];rb=native[:,4]
+        conf=np.where((ra==0)&(rb==0),np.minimum(margin[a],margin[b]),0.).astype(np.float64)
+        strength=conf+.45*np.minimum(lp,4)-.12*(ra+rb)
+        return list(zip(strength.tolist(),a.tolist(),b.tolist(),conf.tolist(),lp.tolist()))
     aa=np.arange(m,dtype=np.int64);links=[]
     for rank in range(keep):
         bb=idx[:,rank];valid=bb>aa

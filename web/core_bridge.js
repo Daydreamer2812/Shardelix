@@ -26,6 +26,7 @@ async function initShardelixCore(){
       }),
       profiles:(a,n,h,w)=>withPtrs(ps=>{const p=copy(a,ps),sz=n*2*(h+w)*6*4,o=alloc(sz,ps);if(!m._fl_profiles(p,n,h,w,o))throw Error("Invalid edge descriptors");return m.HEAPU8.slice(o,o+sz)}),
       loopVotes:(a,n,k)=>withPtrs(ps=>{const p=copy(a,ps),o=alloc(n*k*4,ps);if(!m._fl_loop_votes(p,n,k,o))throw Error("Invalid graph");return m.HEAPU8.slice(o,o+n*k*4)}),
+      reciprocalLinks:(a,s,mg,n,k)=>withPtrs(ps=>{const p=m._fl_reciprocal_links(copy(a,ps),copy(s,ps),copy(mg,ps),n,k);if(!p)return new Uint8Array(0);try{return m.HEAPU8.slice(p,p+4*m.HEAP32[p>>>2])}finally{m._fl_free(p)}}),
       rerank:(e,g,f,h,j,n,t,k,L,s)=>withPtrs(ps=>{const p=[e,g,f,h,j].map(a=>copy(a,ps)),o=alloc(n*k*4,ps);if(!m._fl_rerank(...p,n,t,k,L,s,o))throw Error("Invalid seam buffers");return m.HEAPU8.slice(o,o+n*k*4)})
     };
   }catch(e){self.flNative={available:false,error:String(e)};}

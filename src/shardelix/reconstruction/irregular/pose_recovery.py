@@ -61,6 +61,11 @@ def solve_irregular_pose(pieces,pp,angles,affines,shape,cut,angle_mode,sampling,
             trials=[{"cubic_a":-1.,"placed":len(p),"energy":primary},{"cubic_a":-.5,"placed":len(q),"energy":secondary}]
             if secondary>primary:pp,angles,affines,p,d,selected_kernel=alt,aa,af,q,e,-.5
             d["raster_hypotheses"]=trials
+        if auto_tune and cut in {"wavy","jigsaw"} and len(p)<.70*len(pp) and len(pp)<=2048:
+            from shardelix.reconstruction.irregular.macro_jigsaw import solve_macro_jigsaw
+            mp,md=solve_macro_jigsaw(pp,shape,rotations)
+            if objective(pp,mp,shape)>objective(pp,p,shape)+1e-6:
+                p,d=mp,{**md,"prior_placed":len(p)}
         if auto_tune and p and len(p)<len(pp):
             from shardelix.reconstruction.irregular.frame_anchor import anchor_irregular_frame
             p,frame=anchor_irregular_frame(pp,p,shape)

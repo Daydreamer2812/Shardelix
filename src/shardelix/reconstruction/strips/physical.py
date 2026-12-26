@@ -15,7 +15,9 @@ from scipy.spatial.distance import cdist
 
 from shardelix.reconstruction.common import Fragment, Pose, render, save_rgba, json_write
 from shardelix.reconstruction.strips.ordering import chain, _projection_cost, refine_chain_global
-from shardelix.reconstruction.strips.document_patches import _unit_cost, _patch_recurrence, select_cut_hypothesis
+from shardelix.reconstruction.strips.document_patches import (
+    _chain_distinctiveness, _unit_cost, _patch_recurrence, select_cut_hypothesis,
+)
 from shardelix.reconstruction.rotation import _signed_tree, solve_unknown_color_strips
 from shardelix.reconstruction.overlay import write_cut_outputs
 
@@ -218,6 +220,19 @@ def _line_cost(left,right):
     return .5*_unit_cost(a)+.5*_unit_cost(b)
 
 
+def _edge_extrapolation_cost(images):
+    """Compare first-order pixel continuations across candidate strip seams."""
+    left=np.asarray([im[:,-3:] for im in images])
+    right=np.asarray([im[:,:3] for im in images])
+    left_next=2*left[:,:,-1]-left[:,:,-2]
+    right_previous=2*right[:,:,0]-right[:,:,1]
+    cost=(cdist(left_next,right[:,:,0],"cityblock")+
+          cdist(left[:,:,-1],right_previous,"cityblock"))
+    cost=_unit_cost(cost)
+    np.fill_diagonal(cost,np.inf)
+    return cost
+
+
 def _matching_scale(im,h,x_scale):
     """Resize only the matching raster; preserve the observed export.
 
@@ -254,7 +269,9 @@ def _stroke_order(images,profile,update):
         a=min(inset,max(0,im.shape[1]-2))
         return gaussian_filter1d(im[:,a:a+depth].mean(1),.9)
     L,R=[np.asarray([side(im,right) for im in cleaned]) for right in (False,True)]
-    c=_line_cost(L,R)
+    line_cost=_line_cost(L,R)
+    edge_cost=_edge_extrapolation_cost(cleaned)
+    c=.5*line_cost+.5*edge_cost
     patch=False;optimization={"status":"not-run"};margin_used=True
     cut_hypotheses={"selected":"not-run","candidates":[]}
     order=None
@@ -281,6 +298,9 @@ def _stroke_order(images,profile,update):
                 return gaussian_filter1d(im[:,a:a+overlap_depth].mean(1),.9)
             NL,NR=[np.asarray([narrow(im,right) for im in cleaned]) for right in (False,True)]
             overlap=_stroke_overlap(NL,NR)
+            # Keep the physical patch-recurrence baseline uncontaminated by raw
+            # boundary extrapolation before evaluating 2-3 px cut-loss models;
+            # edge-extrapolation competes cleanly below when no cut gap is selected.
             c=.30*overlap+.70*q;patch=True
             # Do not force a blank margin for a cropped printed page, a
             # shadowed edge or an ambiguous interior gutter. Require clear
@@ -294,6 +314,14 @@ def _stroke_order(images,profile,update):
                 c,order,cut_hypotheses=select_cut_hypothesis(local,c,borders,update,alternatives=mixtures)
     np.fill_diagonal(c,np.inf)
     if order is None:order=chain(c,.5,borders=borders)
+    if not cut_hypotheses["selected"].startswith("gap-"):
+        edge_order=chain(edge_cost,.5,borders=borders)
+        if _chain_distinctiveness(edge_cost,edge_order)+.03 < _chain_distinctiveness(c,order):
+            c=edge_cost
+            order=edge_order
+            cut_hypotheses["selected"]="edge-extrapolation"
+            cut_hypotheses["candidates"].append({"hypothesis":"edge-extrapolation",
+                                                  "distinctiveness_cost":_chain_distinctiveness(c,order)})
     if patch:
         update("Verifying a single globally consistent strip chain")
         order,optimization=refine_chain_global(c,order,borders,top_k=12 if profile=="accurate" else 8,
@@ -304,6 +332,7 @@ def _stroke_order(images,profile,update):
     a,b=order[:-1],order[1:]
     evidence=chain_evidence(c,order)
     return order,{"seam_evidence":evidence,"seam_evidence_kind":"reciprocal ranks and normalized rival margins; not probabilities","patch_recurrence":patch,"edge_inset_px":inset,"profile_depth_px":depth,
+                  "edge_extrapolation":True,
                   "reciprocal_top3_joins":int(np.count_nonzero((rowrank[a,b]<3)&(colrank[a,b]<3))),
                   "total_joins":len(a),"local_shadow_normalization":patch,
                   "margin_prior_used":margin_used,"global_path":optimization,"vertical_registration":alignment,

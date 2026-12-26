@@ -6,11 +6,49 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from shardelix.reconstruction.common import Fragment,render
-from shardelix.reconstruction.strips.ordering import chain,solve_document_strips
+from shardelix.reconstruction.strips.ordering import _border_cost,chain,is_documentlike,solve_document_strips
 from shardelix.reconstruction.generator import CUTS,generate
 from shardelix.reconstruction.cli import solve_external_document
 
 class DocumentTests(unittest.TestCase):
+    def test_documentlike_accepts_color_accented_white_paper(self):
+        rng=np.random.default_rng(11)
+        page=np.full((120,160,4),255,np.uint8)
+        # Colored figure/heading occupies ~20% while paper remains neutral white.
+        page[10:34,10:150,:3]=np.array([25,95,210],np.uint8)
+        self.assertTrue(is_documentlike([Fragment("doc",page)]))
+        texture=rng.integers(0,256,(120,160,4),dtype=np.uint8);texture[:,:,3]=255
+        self.assertFalse(is_documentlike([Fragment("tex",texture)]))
+    def test_border_cost_rotations_keeps_prior_when_margin_flipped(self):
+        # Left margin strip flipped 180 deg puts both blank edges on the right.
+        s0=np.full((40,12),0.2,np.float32);s0[:,-5:]=0.0
+        s1=np.full((40,12),0.2,np.float32)
+        s2=np.full((40,12),0.2,np.float32);s2[:,-5:]=0.0
+        l_old,r_old=_border_cost([s0,s1,s2],8.0,rotations=False,depth=5)
+        l_new,r_new=_border_cost([s0,s1,s2],8.0,rotations=True,depth=5)
+        self.assertTrue(np.all(l_old==0))
+        self.assertGreater(float(l_new.min()),0.0)
+        self.assertEqual(float(r_new[0]),0.0)
+    def test_rotated_color_document_with_asymmetric_margin_recovers_order(self):
+        rng=np.random.default_rng(19)
+        page=np.full((180,180,4),255,np.uint8)
+        # Smooth, non-repeating colored strokes (~18% ink) on white paper with narrow 3px left margin and blank right margin.
+        field=gaussian_filter(rng.random((180,180)),(1.2,2.4))
+        ink=field>np.percentile(field,76)
+        hue=gaussian_filter(rng.random((180,180,3)),(4.0,4.0,0.0))
+        colors=np.clip(20+160*(hue-hue.min())/max(1e-6,hue.max()-hue.min()),0,190).astype(np.uint8)
+        page[ink,:3]=colors[ink]
+        for y in range(0,180,18):
+            page[y:y+5,:,:3]=255
+        page[:,:3,:3]=255;page[:,168:,:3]=255
+        strips=[page[:,i*18:(i+1)*18].copy() for i in range(10)]
+        perm=rng.permutation(len(strips))
+        pieces=[Fragment(f"s{i}",np.rot90(strips[i],-int(rng.integers(0,4))).copy()) for i in perm]
+        self.assertTrue(is_documentlike(pieces))
+        poses,_=solve_document_strips(pieces,rotations=True)
+        pred=[k for k in sorted(poses,key=lambda k:poses[k].x)]
+        truth=[f"s{i}" for i in range(10)]
+        self.assertIn(pred,(truth,truth[::-1]))
     def test_removed_cut_families(self):
         self.assertEqual(set(CUTS),{"grid","strips","horizontal-strips","jagged","wavy","jigsaw","random"})
         with tempfile.TemporaryDirectory() as tmp:

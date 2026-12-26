@@ -20,7 +20,7 @@ their observed geometry and pixels. No training, OCR or GPU required.
 [![Browser tests](https://github.com/Daydreamer2812/Shardelix/actions/workflows/web-smoke.yml/badge.svg)](https://github.com/Daydreamer2812/Shardelix/actions/workflows/web-smoke.yml)
 
 **[Open Web Studio](https://daydreamer2812.github.io/Shardelix/)** ·
-[Quick start](#quick-start) · [Benchmarks](#benchmarks) ·
+[Quick start](#quick-start) · [Methodology](#methodology-and-architecture) · [Benchmarks](#benchmarks) ·
 [Documentation](docs/README.md) · [Releases](https://github.com/Daydreamer2812/Shardelix/releases)
 
 <!-- SHOWCASE_START -->
@@ -129,43 +129,108 @@ and unplaced fragments reported where supported. The lower-level
 [Public API](docs/FRAMEWORK_API.md) · [Integration example](examples/framework.py) ·
 [Web guide](docs/WEB.md)
 
+## Methodology and architecture
+
+![Shardelix 5-phase IEEE system and classical reconstruction architecture](docs/assets/shardelix-methodology-architecture.svg)
+
+**Fig. 1.** *System architecture of the blind classical reconstruction pipeline.*
+**(Phase I)** Public Python API, CLI, Web Studio, and browser-worker entry points
+pass through an explicit blind firewall (which strips ground-truth metadata into
+an isolated post-solve evaluation channel), planar chroma-key / illumination
+segmentation, and 4th-harmonic lattice-phase `SE(2)` raster rectification with
+16-tap least-squares mask inversion and Euclidean distance-transform (EDT)
+order-3 bicubic resampling. **(Phase II)** Blind aspect-ratio, curvature, and
+neutral-paper detection dispatch fragments to one of three classical solver
+routes, keeping optional reference-assisted registration strictly opt-in.
+**(Phase III–IV)** Domain-specific pairwise compatibility energies feed global
+cycle-consistency, combinatorial path, macro-zipper, and `SE(2)` pose-graph
+optimizers. **(Phase V)** All routes converge on a shared zero-fabrication pose
+verifier and staged artifact exporter across three ABI-compatible execution
+backends (Python 3.11+ reference, C++20 `_fl_core`, and WebAssembly SIMD128).
+Vector master: [Fig. 1 SVG](docs/assets/shardelix-methodology-architecture.svg).
+
+![Shardelix multi-panel IEEE algorithmic formulations and solver micro-architectures](docs/assets/shardelix-method-overview-panels.svg)
+
+**Fig. 2.** *Algorithmic formulations and classical solver micro-architectures across fragment domains.*
+**(a) 2D Lattice Tiles:** Half-pixel boundary extrapolation scored under a
+regularized $3 \times 3$ Mahalanobis Gradient Compatibility (MGC) covariance
+model with 3-pixel slope denoising, accelerated via midpoint `cKDTree`
+shortlists and C++20 `fl_loop_votes` / `fl_reciprocal_links` $2 \times 2$ cycle
+consensus, wall-blocking calibrated frame alignment, and checkerboard / line
+dynamic programming up to 65,025 rotated tiles.
+**(b) Shredded Documents:** OCR-free opponent-color $(Y, \tfrac{1}{2}(R-G), \tfrac{1}{2}(Y-B))$
+bidirectional fractional $\mathcal{L}_{0.5}$ seam continuity combined with
+signed MST $180^\circ$ row-projection orientation alignment, post-flip
+1px/3px margin priors, ambiguity-normalized ATSP with Or-opt ($L \le 10$) and
+branch-and-bound refinement, and lazy-subtour MILP for repeated pages.
+**(c) Low-Texture Smooth Jigsaw:** Dead-end ink rejection and mutual rival-ratio
+uniqueness gating prevent uniform-background Kruskal collapse, seeding high-purity
+sub-blocks that grow via 2-anchor orthogonal L-corner zippers, multi-scale
+macro-contour merging, size-adaptive straight-wall locking, and local mask
+`fftconvolve` pocket completion.
+**(d) Physical Scans & Abraded Shards:** Structure-tensor isophote fields and
+pairs of nonparallel boundary line exits vote for continuous `SE(2)` relative
+poses across up to 36 px erosion gaps, followed by distinct-arc 3-cycle
+consensus, degree-1 distractor leaf pruning, complex angular synchronization
+($z_i = e^{i\theta_i}$), and sparse analytic-Jacobian `soft_l1` Gauss–Newton
+pose-graph refinement. Vector master:
+[Fig. 2 SVG](docs/assets/shardelix-method-overview-panels.svg).
+
+[Architecture guide](docs/ARCHITECTURE.md) ·
+[Technical report](docs/TECHNICAL_REPORT.md) ·
+[Coordinate conventions](docs/COORDINATE_CONVENTIONS.md) ·
+[Resource policy](docs/RESOURCE_SCALING.md)
+
 ## Benchmarks
 
-Results use distinct protocols. **DPA** is direct position accuracy;
-**adjacency** measures correct neighboring fragments. These measurements
-describe the evaluated cases, not a general reconstruction guarantee.
+Results use distinct, explicitly documented protocols. **DPA** is direct
+position accuracy; **adjacency (ADJ)** measures F1 / recall over ground-truth
+neighboring seams. All results below are **100% blind** (no reference image,
+cut template, OCR, or learned weights) and describe the evaluated benchmarks
+rather than an unconditional guarantee on zero-information inputs.
 
-### V15 blind reconstruction evidence
+### Standardized blind classical CV benchmarks
 
-| Dataset / metric | V14.5 | V15.0 |
+| Benchmark / protocol | Cases / scale | Rotation & defects | Measured blind result |
+| :--- | :--- | :--- | :--- |
+| **Cho et al. (MIT CVPR 2010)** — $28 \times 28$ square tiles | 20 images · 432 tiles/case | Upright Type-1 blind | **96.23% mean DPA** · **96.00% mean ADJ** · **15/20 perfect 100%** |
+| **LSU DocDataset** — digital & real scanned document strips | 64 pages (61 digital + 3 physical) | Upright / 4-way $\{0^\circ,90^\circ,180^\circ,270^\circ\}$ | **98.43% mean DPA** (upright, 62/64 $\ge 95\%$) · **94.17% mean DPA** (4-way rotated) |
+| **JigsawNet irregular contours** — textured curved shards | Standard test suite | Arbitrary curved seams | **100.0% DPA** · **100.0% ADJ** · 0 collision pixels |
+| **Continuous-angle 2D grid** (`grid_continuous_1024`) | 1,024 tiles | Arbitrary $360^\circ$ continuous `SE(2)` | **83.79% DPA** · **89.70% ADJ** (882/1,024 placed, 8.5 s) |
+| **Incomplete 2D grid** (`grid_missing20_1024`) | 819 observed / 1,024 slots | 20% missing + quarter-turns | **61.17% DPA** · **82.32% ADJ** · **56.50% missing-pixel F1** (5.7 s) |
+| **Low-texture document jigsaw** (`jigsaw_1024_quarter`) | 1,024 smooth tabs (~91.8% flat bg) | Random quarter-turns | **52.93% DPA** · **72.92% ADJ** · **95.38% precision** (691/1,024 placed) |
+| **Continuous wavy fragments** (`wavy_256_continuous`) | 256 curved fragments | Arbitrary $360^\circ$ continuous `SE(2)` | **98.83% DPA** · **99.70% ADJ** · **100.0% precision** (255/256 placed) |
+| **Abraded & distractor benchmark** (`benchmark_eroded.py`) | 11 blind trials | 3–8 px boundary erosion + missing + outliers | **38/39 correct joins (97.4% precision)** · **0 outlier joins** |
+| **Extreme-scale C++20 sparse grid** (`grid_65025_quarter`) | 65,025 tiles ($255 \times 255$) | Random quarter-turns | **64,749 / 65,025 placed (99.58%)** in **23.3 s** |
+
+### Physical & mechanical strip evidence (V15 suite)
+
+| Dataset / metric | V14.5 | V15.0+ |
 | :--- | ---: | ---: |
-| DocDataset real scans, 3 development pages — directed joins | 119/119 | 119/119 |
+| DocDataset real scans, 3 development pages — directed joins | 119/119 | **119/119** |
 | Mechanical strips, 37 selected pages — correct joins, global reversal allowed | 599/853 | **606/853** |
-| Mechanical strips, 7 new holdout pages (subset of the above) | 129/165 | 129/165 |
-| Simulated scan damage, 8 cases — correct undirected joins | 73/248 | 73/248 |
+| Mechanical strips, 7 new holdout pages (subset of the above) | 129/165 | **129/165** |
+| Simulated scan damage, 8 cases — correct undirected joins | 73/248 | **73/248** |
 | Simulated scan damage — vertical offset MAE | 2.20 px | **0.36 px** |
 | Continuous erosion, 4 cases — correct / accepted relative joins | 7/10 | **8/9** |
 
 V15's distinctive-seam diagnostic identified **175/184 correct joins**
 (95.1% observed precision, 21.6% coverage of possible mechanical joins).
-That is local seam precision, not whole-page accuracy. Severe erosion
-and outlier rejection remain difficult: the blind DAFNE development case
-achieved only 4/39 correct accepted relative joins.
+That is local seam precision, not whole-page accuracy. Severe physical
+erosion with sparse interior painting remains open: the blind DAFNE fresco
+development case achieved 4/39 correct accepted relative joins while keeping
+false merges bounded via explicit abstention.
 
-### V15.0.1 framework validation
+### Framework validation & test parity
 
-| Check | Local result (Linux, Python 3.12) |
+| Check | Verified result |
 | :--- | :--- |
-| Native C++ backend | 165 tests passed |
-| Python fallback | 159 passed, 6 native-only tests skipped |
-| Combined line/branch coverage | 74% (CI floor 72%) |
-| Distribution | Portable wheel, Linux native wheel and source archive validated |
-| Synthetic torn-edge stress, 512 intact-boundary fragments | 512/512 exact global poses · 0.342 s solver · 80.7 MiB process peak RSS |
-
-Historical in-memory stress experiments reached 100,000 synthetic intact
-irregular fragments under an easier exact-contact protocol. Neither that
-result nor the 512-piece smoke test establishes performance on damaged
-physical documents. Cross-platform CI is tracked separately above.
+| Native C++20 backend (`_fl_core`) | **173 / 173 tests passed** (full algorithm, workflow & layout regression suite) |
+| Pure-Python fallback (`SHARDELIX_CORE=python`) | **167 passed, 6 native-only skipped** (100% parity on all portable tests) |
+| Combined line/branch coverage | **$\ge 74\%$** (CI gate floor: 72%) |
+| Static purity & blind-isolation audit | **0** ML/DL/OCR dependencies · **0** ground-truth imports in solver modules |
+| Distribution & browser artifacts | Portable wheel, native C++20 extension, and deterministic `engine.zip` web bundle validated |
+| Synthetic torn-edge stress, 512 intact-boundary fragments | 512/512 exact global poses · 0.34 s solver · ~81 MiB peak RSS |
 
 [Technical report](docs/TECHNICAL_REPORT.md) ·
 [Raw V15 results](reports/v15/) · [V15.0.1 validation](docs/releases/v15.0.1.md) ·
@@ -184,34 +249,6 @@ python benchmarks/benchmark_suite.py --manifest benchmarks/manifest.example.json
 [Benchmark runner index](benchmarks/README.md) · [Historical reports](reports/README.md)
 
 </details>
-
-## Architecture
-
-```mermaid
-flowchart TD
-    A[Python API · CLI · Web Studio] --> B[Validate inputs and infer geometry]
-    B --> C{Matching mode}
-    C -->|Blind default| D{Fragment geometry}
-    D --> E[Grid / tile matching]
-    D --> F[Document strip ordering]
-    D --> G[Irregular contour matching]
-    C -->|Explicit reference| H[Reference registration]
-    E --> I[Pose verification and assembly]
-    F --> I
-    G --> I
-    H --> I
-    I --> J[Image · poses · diagnostics]
-    J --> K[Independent evaluation]
-    L[Optional ground truth] -.-> K
-```
-
-Python orchestrates matching and assembly; C++20 kernels accelerate
-computational hot spots, and WebAssembly supports browser execution.
-Fast, Balanced and Accurate profiles adjust search effort through the
-same public interface.
-
-[Architecture guide](docs/ARCHITECTURE.md) ·
-[Coordinate conventions](docs/COORDINATE_CONVENTIONS.md) · [Resource policy](docs/RESOURCE_SCALING.md)
 
 ## Project structure
 

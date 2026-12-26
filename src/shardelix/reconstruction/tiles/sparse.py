@@ -153,7 +153,7 @@ def _links_reference(idx,costs):
     links.sort(key=lambda t:(-t[0],t[1],t[2]))
     return links,rows,margin
 
-def _links(idx,costs):
+def _links(idx,costs,rows=None):
     """Equivalent vectorized local cycle consensus on larger graphs."""
     if len(idx)<4096:return _links_reference(idx,costs)
     from shardelix.reconstruction.tiles.links import reciprocal_links
@@ -161,12 +161,20 @@ def _links(idx,costs):
     with np.errstate(invalid="ignore",divide="ignore"):
         margin=np.where(np.isfinite(second),(second-costs[:,0])/np.maximum(second,1e-8),0.)
     margin=np.clip(margin,0,1)
-    rows=[{int(j):(r,float(c)) for r,(j,c) in enumerate(zip(ii,vv)) if j>=0} for ii,vv in zip(idx,costs)]
+    if rows is None:
+        rows=[{int(j):(r,float(c)) for r,(j,c) in enumerate(zip(ii,vv)) if j>=0} for ii,vv in zip(idx,costs)]
     return reciprocal_links(idx,costs,rows,margin),rows,margin
 
 def assemble(pieces,shape,grid,rotations,idx,costs,report_components=False):
     n=len(pieces);rmax,cmax=grid;ph,pw=shape[0]//rmax,shape[1]//cmax
-    links,rows,margin=_links(idx,costs)
+    idx5,costs5=idx[:,:5],costs[:,:5]
+    if idx.shape[1]>5:
+        wide_rows=[{int(j):(r,float(c)) for r,(j,c) in enumerate(zip(ii,vv)) if j>=0} for ii,vv in zip(idx,costs)]
+        links,rows,margin=_links(idx5,costs5)
+    else:
+        rows=[{int(j):(r,float(c)) for r,(j,c) in enumerate(zip(ii,vv)) if j>=0} for ii,vv in zip(idx5,costs5)]
+        wide_rows=rows
+        links,rows,margin=_links(idx5,costs5,rows=rows)
     # Keep group occupancy and extent; merge small into large, avoiding O(N^2)
     # dictionary copying. The root frame is arbitrary, including quarter-turns.
     owner=list(range(n));poses={i:{i:(0,0,0)} for i in range(n)}
@@ -211,25 +219,42 @@ def assemble(pieces,shape,grid,rotations,idx,costs,report_components=False):
         if len(poses)==1:break
     largest=max(poses.values(),key=len)
     # Rotate/translate only to match the given dimensions. For partial groups,
-    # use outward-edge mismatch evidence to select an origin near the frame.
+    # score active outer walls by shrinkage-normalized mismatch minus blocked
+    # reciprocal unplaced neighbors so dense interior frontiers never beat true borders.
     best_choice=None
     for k in range(4 if rotations else 1):
         g={q:(a,b,(s+k)%4) for q,(x,y,s) in largest.items() for a,b in [rotate(x,y,k)]}
         if any((dims[q][::-1] if s%2 else dims[q])!=(ph,pw) for q,(x,y,s) in g.items()):continue
         xs,ys=zip(*[(x,y) for x,y,s in g.values()]);lo_x,lo_y=min(xs),min(ys);w,h=max(xs)-lo_x+1,max(ys)-lo_y+1
         if w>cmax or h>rmax:continue
-        # Check translations at the four descriptor-supported boundaries.
+        g_norm={q:(x-lo_x,y-lo_y,s) for q,(x,y,s) in g.items()}
+        side_scores=[0.,0.,0.,0.]
+        for sd,(target_coord,axis_idx) in enumerate(((0,1),(w-1,0),(h-1,1),(0,0))):
+            vals=[]
+            for q,(x,y,s) in g_norm.items():
+                if (y if axis_idx else x)!=target_coord:continue
+                e=4*q+(sd-s)%4
+                c0=min(float(costs[e,0]),10.) if np.isfinite(costs[e,0]) else 10.
+                v=math.log1p(c0)
+                if len(g_norm)>=4:
+                    b0=int(idx5[e,0]) if idx5.shape[1] else -1
+                    if b0>=0:
+                        jn,un=divmod(b0,4);kn=(sd+2-un)%4
+                        if jn not in g_norm and (rotations or not kn) and (dims[jn][::-1] if kn%2 else dims[jn])==(ph,pw):
+                            if int(idx5[b0,0])==e:
+                                mv=min(float(margin[e]),float(margin[b0]))
+                                if mv>=.06:v-=1.6*(.5+mv)
+                vals.append(v)
+            side_scores[sd]=float(sum(vals))
         for offx in {0,cmax-w}:
+            wx=(side_scores[3] if offx==0 else 0.)+(side_scores[1] if offx==cmax-w else 0.)
             for offy in {0,rmax-h}:
-                gp={q:(x-lo_x+offx,y-lo_y+offy,s) for q,(x,y,s) in g.items()}
-                border=0.
-                for q,(x,y,s) in gp.items():
-                    for d,(dx,dy) in enumerate(D):
-                        if not (0<=x+dx<cmax and 0<=y+dy<rmax):
-                            cost=costs[4*q+(d-s)%4,0]
-                            border+=math.log1p(min(float(cost),10.))
-                option=(border,k,offx,offy,gp)
-                if best_choice is None or option[:4]>best_choice[:4]:best_choice=option
+                wy=(side_scores[0] if offy==0 else 0.)+(side_scores[2] if offy==rmax-h else 0.)
+                border=wx+wy
+                option=(border,k,offx,offy)
+                if best_choice is None or option>best_choice[:4]:
+                    gp={q:(x+offx,y+offy,s) for q,(x,y,s) in g_norm.items()}
+                    best_choice=(*option,gp)
     if best_choice is None:return {},dict(components=len(poses),anchor_pieces=len(largest))
     group=best_choice[-1]
     # Sparse frontier using exact reciprocal shortlist contact; leave genuinely
@@ -275,6 +300,50 @@ def assemble(pieces,shape,grid,rotations,idx,costs,report_components=False):
         from shardelix.reconstruction.tiles.components import pack_grid_components
         packed,pack_batches=pack_grid_components(pieces,shape,grid,rotations,group,occupied,poses.values(),rows,margin)
         used=set(group)
+    # Second-stage wide-shortlist frontier fills alias/missing pockets where a
+    # true neighbor fell to rank 6..12, requiring multi-neighbor agreement when
+    # pieces may be missing so genuine holes are never fabricated.
+    if idx.shape[1]>5 and min(grid)>1 and len(group)<n:
+        w_heap=[];w_ticket=0
+        def add_wide(q):
+            nonlocal w_ticket
+            x,y,s=group[q]
+            for d,(dx,dy) in enumerate(D):
+                xx,yy=x+dx,y+dy
+                if (xx,yy) in occupied or not (0<=xx<cmax and 0<=yy<rmax):continue
+                e=4*q+(d-s)%4
+                for b,(rank,cost) in wide_rows[e].items():
+                    j,u=divmod(b,4);k=(d+2-u)%4
+                    if j in used or (not rotations and k) or (dims[j][::-1] if k%2 else dims[j])!=(ph,pw):continue
+                    agree=bad=0;csum=0.
+                    for p_d,(vx,vy) in enumerate(D):
+                        other=occupied.get((xx+vx,yy+vy))
+                        if other is None:continue
+                        a_e=4*j+(p_d-k)%4;bb=4*other+(p_d+2-group[other][2])%4
+                        if bb in wide_rows[a_e] or a_e in wide_rows[bb]:
+                            agree+=1
+                            csum+=wide_rows[a_e][bb][1] if bb in wide_rows[a_e] else wide_rows[bb][a_e][1]
+                        else:bad+=1
+                    if report_components:
+                        if bad or (agree<2 and not (agree==1 and rank==0 and b in rows[e] and e in rows[b] and margin[e]>=.04)):
+                            continue
+                    else:
+                        if agree==0 or (agree<2 and bad>0):continue
+                    w_ticket+=1;heapq.heappush(w_heap,(-agree,bad,csum/max(1,agree),w_ticket,xx,yy,j,k))
+        for q in list(group):add_wide(q)
+        while w_heap:
+            _,_,_,_,x,y,j,k=heapq.heappop(w_heap)
+            if j in used or (x,y) in occupied:continue
+            agree=bad=0
+            for d,(dx,dy) in enumerate(D):
+                q=occupied.get((x+dx,y+dy))
+                if q is None:continue
+                a_e=4*j+(d-k)%4;b_e=4*q+(d+2-group[q][2])%4
+                if b_e in wide_rows[a_e] or a_e in wide_rows[b_e]:agree+=1
+                else:bad+=1
+            if agree==0 or (report_components and bad) or (not report_components and agree<2 and bad):
+                continue
+            group[j]=(x,y,k);occupied[x,y]=j;used.add(j);add_wide(j)
     matches=reciprocal=total=0;gaps=[]
     for q,(x,y,k) in group.items():
         for d in (1,2):
@@ -304,7 +373,8 @@ def solve_sparse_grid(pieces,shape,grid,rotations,shortlist=40,report_components
     if not 8<=shortlist<=256:raise ValueError("shortlist must be in [8, 256]")
     if not eligible(shape,grid):raise ValueError("Sparse scaling requires uniform grid cells (canvas divisible by rows/columns)")
     stats={}
-    idx,costs,allowed=candidates(pieces,shape,grid,rotations,shortlist,profile_samples=profile_samples,index_mode=index_mode,stats=stats)
+    keep=12 if min(grid)>1 and len(pieces)<=4096 else 5
+    idx,costs,allowed=candidates(pieces,shape,grid,rotations,shortlist,keep=keep,profile_samples=profile_samples,index_mode=index_mode,stats=stats)
     retrieval=time.perf_counter()-start
     p,d=assemble(pieces,shape,grid,rotations,idx,costs,report_components)
     dup=Counter(min(hashlib.sha256(str(q.rotated(k).shape).encode()+np.ascontiguousarray(q.rotated(k)).tobytes()).digest() for k in range(4 if rotations else 1)) for q in pieces)

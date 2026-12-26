@@ -22,7 +22,7 @@ def build(output_dir: Path | None = None) -> Path:
     linkage = ["-dynamiclib", "-fPIC"] if system == "Darwin" else ["-shared"]
     if system == "Windows":
         if "g++" in Path(compiler).name.lower():
-            linkage += ["-static-libgcc", "-static-libstdc++"]
+            linkage += ["-static", "-static-libgcc", "-static-libstdc++"]
     elif system != "Darwin":
         linkage += ["-fPIC"]
     args = [compiler, "-std=c++20", "-O3", "-ffp-contract=off", *linkage,

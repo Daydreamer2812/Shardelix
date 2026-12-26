@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="276mm" height="202mm" viewBox="0 0 276 202" role="img" aria-labelledby="fig-title fig-desc">
+  <title id="fig-title">Shardelix Pure Classical Computer Vision Reconstruction Framework</title>
+  <desc id="fig-desc">Five-phase IEEE architecture diagram using a cohesive Steel Blue, Deep Teal, Slate Cobalt, Warm Terracotta, and Graphite palette with bold readable typography.</desc>
+  <defs>
+    <marker id="arr-ink" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#111827"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#332288"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#117733"/></marker>
+    <marker id="arr-cobt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#267367"/></marker>
+    <marker id="arr-ocre" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#882255"/></marker>
+    <marker id="arr-slat" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#334155"/></marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#333333"/></marker>
+  </defs>
+  <rect x="0" y="0" width="276" height="202" fill="#FFFFFF"/>
+  <g id="header">
+    <text x="138.00" y="6.80" font-family="Arial" font-size="3.70" font-weight="700" fill="#111827" text-anchor="middle">SHARDELIX: UNIFIED BLIND CLASSICAL COMPUTER VISION FRAMEWORK</text>
+    <text x="138.00" y="11.70" font-family="Arial" font-size="2.40" font-weight="700" fill="#334155" text-anchor="middle">Zero Neural Networks  |  Zero OCR  |  Zero Reference Leakage  |  CPU / C++20 / WebAssembly</text>
+  </g>
+  <g id="phase-banners">
+    <polygon points="4.00,14.50 49.40,14.50 52.20,21.00 49.40,27.50 4.00,27.50" fill="#332288" stroke="#332288" stroke-width="0.45" stroke-linejoin="round"/>
+    <text x="28.10" y="19.60" font-family="Arial" font-size="2.60" font-weight="700" fill="#FFFFFF" text-anchor="middle">PHASE I</text>
+    <text x="28.10" y="24.40" font-family="Arial" font-size="2.22" font-weight="700" fill="#FFFFFF" text-anchor="middle">INGESTION &amp; SE(2)</text>
+    <rect x="4.00" y="29.50" width="46.00" height="144.00" rx="2.20" fill="#F1F0F8" stroke="#9189C1" stroke-width="0.60"/>
+    <polygon points="54.50,14.50 95.90,14.50 98.70,21.00 95.90,27.50 54.50,27.50 57.30,21.00" fill="#117733" stroke="#117733" stroke-width="0.45" stroke-linejoin="round"/>
+    <text x="77.00" y="19.60" font-family="Arial" font-size="2.60" font-weight="700" fill="#FFFFFF" text-anchor="middle">PHASE II</text>
+    <text x="77.00" y="24.40" font-family="Arial" font-size="2.22" font-weight="700" fill="#FFFFFF" text-anchor="middle">BLIND ROUTING</text>
+    <rect x="56.50" y="29.50" width="40.00" height="144.00" rx="2.20" fill="#EEF6F1" stroke="#7EB490" stroke-width="0.60"/>
+    <polygon points="101.00,14.50 158.40,14.50 161.20,21.00 158.40,27.50 101.00,27.50 103.80,21.00" fill="#267367" stroke="#267367" stroke-width="0.45" stroke-linejoin="round"/>
+    <text x="131.50" y="19.60" font-family="Arial" font-size="2.60" font-weight="700" fill="#FFFFFF" text-anchor="middle">PHASE III</text>
+    <text x="131.50" y="24.40" font-family="Arial" font-size="2.22" font-weight="700" fill="#FFFFFF" text-anchor="middle">PAIRWISE SCORING</text>
+    <rect x="103.00" y="29.50" width="56.00" height="144.00" rx="2.20" fill="#EDF6F4" stroke="#7DB7AD" stroke-width="0.60"/>
+    <polygon points="163.50,14.50 220.90,14.50 223.70,21.00 220.90,27.50 163.50,27.50 166.30,21.00" fill="#882255" stroke="#882255" stroke-width="0.45" stroke-linejoin="round"/>
+    <text x="194.00" y="19.60" font-family="Arial" font-size="2.60" font-weight="700" fill="#FFFFFF" text-anchor="middle">PHASE IV</text>
+    <text x="194.00" y="24.40" font-family="Arial" font-size="2.22" font-weight="700" fill="#FFFFFF" text-anchor="middle">GLOBAL ASSEMBLY</text>
+    <rect x="165.50" y="29.50" width="56.00" height="144.00" rx="2.20" fill="#F8EFF3" stroke="#C389A5" stroke-width="0.60"/>
+    <polygon points="226.00,14.50 272.00,14.50 272.00,27.50 226.00,27.50 228.80,21.00" fill="#334155" stroke="#334155" stroke-width="0.45" stroke-linejoin="round"/>
+    <text x="249.00" y="19.60" font-family="Arial" font-size="2.60" font-weight="700" fill="#FFFFFF" text-anchor="middle">PHASE V</text>
+    <text x="249.00" y="24.40" font-family="Arial" font-size="2.22" font-weight="700" fill="#FFFFFF" text-anchor="middle">AUDIT &amp; OUTPUT</text>
+    <rect x="228.00" y="29.50" width="44.00" height="144.00" rx="2.20" fill="#F4F6F8" stroke="#94A3B8" stroke-width="0.60"/>
+  </g>
+  <g id="inter-phase-connectors">
+    <line x1="50.00" y1="101.50" x2="56.50" y2="101.50" stroke="#333333" stroke-width="0.88" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="94.50" y1="68.00" x2="105.00" y2="68.00" stroke="#333333" stroke-width="0.82" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="157.00" y1="68.00" x2="167.50" y2="68.00" stroke="#333333" stroke-width="0.82" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="94.50" y1="101.50" x2="105.00" y2="101.50" stroke="#333333" stroke-width="0.82" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="157.00" y1="101.50" x2="167.50" y2="101.50" stroke="#333333" stroke-width="0.82" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="94.50" y1="137.00" x2="105.00" y2="137.00" stroke="#333333" stroke-width="0.82" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="157.00" y1="137.00" x2="167.50" y2="137.00" stroke="#333333" stroke-width="0.82" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+    <line x1="221.50" y1="101.50" x2="228.00" y2="101.50" stroke="#333333" stroke-width="0.88" stroke-linecap="round" marker-end="url(#arr-gray)"/>
+  </g>
+  <g id="phase-1">
+    <rect x="6.00" y="32.00" width="42.00" height="29.00" rx="1.60" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.55"/>
+    <text x="27.00" y="36.80" font-family="Arial" font-size="2.48" font-weight="700" fill="#332288" text-anchor="middle">Public Entry Points</text>
+    <rect x="7.80" y="39.80" width="18.40" height="7.60" rx="1.10" fill="#F1F0F8" stroke="#9189C1" stroke-width="0.45"/>
+    <text x="17.00" y="44.60" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">Python API</text>
+    <rect x="27.80" y="39.80" width="18.40" height="7.60" rx="1.10" fill="#F1F0F8" stroke="#9189C1" stroke-width="0.45"/>
+    <text x="37.00" y="44.60" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">CLI</text>
+    <rect x="7.80" y="49.00" width="18.40" height="7.60" rx="1.10" fill="#F1F0F8" stroke="#9189C1" stroke-width="0.45"/>
+    <text x="17.00" y="53.80" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">Web Studio</text>
+    <rect x="27.80" y="49.00" width="18.40" height="7.60" rx="1.10" fill="#F1F0F8" stroke="#9189C1" stroke-width="0.45"/>
+    <text x="37.00" y="53.80" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">WASM</text>
+    <line x1="27.00" y1="61.00" x2="27.00" y2="66.20" stroke="#332288" stroke-width="0.70" stroke-linecap="round" marker-end="url(#arr-blue)"/>
+    <rect x="6.00" y="66.50" width="42.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.55"/>
+    <text x="27.00" y="71.50" font-family="Arial" font-size="2.44" font-weight="700" fill="#332288" text-anchor="middle">Blind Guard &amp; Masking</text>
+    <rect x="8.00" y="74.80" width="17.50" height="13.50" rx="1.00" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="0.40"/>
+    <path d="M9.8,77.8 L14.5,76.8 L15.5,81.2 L10.8,82.2 Z" fill="#DDDCEF" stroke="#332288" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M17.2,77.5 L23.5,79.0 L22.2,84.2 L16.2,82.8 Z" fill="#D5EAD9" stroke="#117733" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="27.50" y="74.80" width="18.50" height="13.50" rx="1.00" fill="#FBF2F6" stroke="#882255" stroke-width="0.50" stroke-dasharray="1.5 1.0"/>
+    <text x="36.75" y="80.20" font-family="Arial" font-size="2.18" font-weight="700" fill="#882255" text-anchor="middle">Strip Truth</text>
+    <text x="36.75" y="85.00" font-family="Arial" font-size="2.18" font-weight="700" fill="#882255" text-anchor="middle">Firewall</text>
+    <text x="27.00" y="94.50" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">Hides answer key &amp;</text>
+    <text x="27.00" y="99.60" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">cuts each piece out</text>
+    <text x="27.00" y="104.70" font-family="Arial" font-size="2.18" font-weight="700" fill="#111827" text-anchor="middle">from its background.</text>
+    <line x1="27.00" y1="111.00" x2="27.00" y2="116.20" stroke="#332288" stroke-width="0.70" stroke-linecap="round" marker-end="url(#arr-blue)"/>
+    <rect x="6.00" y="116.50" width="42.00" height="54.00" rx="1.60" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.55"/>
+    <text x="27.00" y="121.50" font-family="Arial" font-size="2.40" font-weight="700" fill="#332288" text-anchor="middle">Continuous SE(2) Rectify</text>
+    <rect x="8.00" y="124.80" width="38.00" height="16.50" rx="1.00" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="0.40"/>
+    <path d="M13.5,127.2 L20.2,130.0 L17.5,137.0 L10.8,134.2 Z" fill="#DDDCEF" stroke="#332288" stroke-width="0.50" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="22.80" y1="132.50" x2="29.20" y2="132.50" stroke="#332288" stroke-width="0.65" stroke-linecap="round" marker-end="url(#arr-blue)"/>
+    <rect x="31.80" y="127.20" width="10.20" height="10.20" rx="0.40" fill="#DDDCEF" stroke="#332288" stroke-width="0.55"/>
+    <line x1="35.20" y1="127.20" x2="35.20" y2="137.40" stroke="#332288" stroke-width="0.30" stroke-linecap="round"/>
+    <line x1="38.60" y1="127.20" x2="38.60" y2="137.40" stroke="#332288" stroke-width="0.30" stroke-linecap="round"/>
+    <line x1="31.80" y1="130.60" x2="42.00" y2="130.60" stroke="#332288" stroke-width="0.30" stroke-linecap="round"/>
+    <line x1="31.80" y1="134.00" x2="42.00" y2="134.00" stroke="#332288" stroke-width="0.30" stroke-linecap="round"/>
+    <text x="20.57" y="148.20" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.68" fill="#111827" text-anchor="start"><tspan x="20.57" y="148.20" font-size="2.68" font-weight="700" font-style="normal">|</tspan><tspan x="21.42" y="148.20" font-size="2.68" font-weight="700" font-style="italic">Σ</tspan><tspan x="23.45" y="148.20" font-size="2.68" font-weight="700" font-style="italic">w</tspan><tspan x="25.60" y="148.95" font-size="1.93" font-weight="700" font-style="italic">u</tspan><tspan x="27.34" y="148.20" font-size="2.68" font-weight="700" font-style="italic">e</tspan><tspan x="28.80" y="147.24" font-size="1.93" font-weight="700" font-style="italic">i</tspan><tspan x="29.39" y="147.24" font-size="1.93" font-weight="700" font-style="italic">ω</tspan><tspan x="31.27" y="147.24" font-size="1.93" font-weight="700" font-style="italic">u</tspan><tspan x="32.58" y="148.20" font-size="2.68" font-weight="700" font-style="normal">|</tspan></text>
+    <text x="27.00" y="155.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Detects tilt angle</text>
+    <text x="27.00" y="160.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">from edge patterns &amp;</text>
+    <text x="27.00" y="165.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">rotates piece upright.</text>
+  </g>
+  <g id="phase-2">
+    <rect x="58.50" y="32.00" width="36.00" height="22.00" rx="1.60" fill="#FFFFFF" stroke="#7EB490" stroke-width="0.55"/>
+    <text x="76.50" y="37.20" font-family="Arial" font-size="2.36" font-weight="700" fill="#117733" text-anchor="middle">Geometry Classifier</text>
+    <text x="76.50" y="43.20" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">Picks the right solver</text>
+    <text x="76.50" y="48.60" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">from piece shape.</text>
+    <line x1="76.50" y1="54.00" x2="76.50" y2="59.20" stroke="#117733" stroke-width="0.65" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+    <rect x="58.50" y="59.50" width="36.00" height="27.00" rx="1.60" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.55"/>
+    <text x="76.50" y="65.90" font-family="Arial" font-size="2.34" font-weight="700" fill="#332288" text-anchor="middle">Route A: 2D Grids</text>
+    <text x="76.50" y="73.30" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">H×W lattice tiles</text>
+    <text x="76.50" y="79.90" font-family="Arial" font-size="2.14" font-weight="700" fill="#111827" text-anchor="middle">Up to 65k rotated</text>
+    <rect x="58.50" y="89.50" width="36.00" height="27.00" rx="1.60" fill="#FFFFFF" stroke="#7EB490" stroke-width="0.55"/>
+    <text x="76.50" y="95.90" font-family="Arial" font-size="2.34" font-weight="700" fill="#117733" text-anchor="middle">Route B: Strips</text>
+    <text x="76.50" y="103.30" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Document shreds</text>
+    <text x="76.50" y="109.90" font-family="Arial" font-size="2.14" font-weight="700" fill="#111827" text-anchor="middle">4-way &amp; torn</text>
+    <rect x="58.50" y="119.50" width="36.00" height="27.00" rx="1.60" fill="#FFFFFF" stroke="#C389A5" stroke-width="0.55"/>
+    <text x="76.50" y="125.90" font-family="Arial" font-size="2.34" font-weight="700" fill="#882255" text-anchor="middle">Route C: Irregular</text>
+    <text x="76.50" y="133.30" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Jigsaw &amp; eroded</text>
+    <text x="76.50" y="139.90" font-family="Arial" font-size="2.14" font-weight="700" fill="#111827" text-anchor="middle">Continuous SE(2)</text>
+    <rect x="58.50" y="150.50" width="36.00" height="19.50" rx="1.40" fill="#FAF7EB" stroke="#999933" stroke-width="0.55" stroke-dasharray="1.8 1.1"/>
+    <text x="76.50" y="156.50" font-family="Arial" font-size="2.26" font-weight="700" fill="#882255" text-anchor="middle">Opt-In Assisted</text>
+    <text x="76.50" y="162.20" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">SIFT/FFT only if</text>
+    <text x="76.50" y="167.00" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">ref. is supplied.</text>
+  </g>
+  <g id="phase-3">
+    <rect x="105.00" y="32.00" width="52.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.55"/>
+    <text x="131.00" y="37.20" font-family="Arial" font-size="2.44" font-weight="700" fill="#332288" text-anchor="middle">A. Tile Covariance MGC</text>
+    <rect x="108.50" y="40.20" width="9.50" height="11.00" rx="0.50" fill="#DDDCEF" stroke="#332288" stroke-width="0.50"/>
+    <rect x="120.50" y="40.20" width="9.50" height="11.00" rx="0.50" fill="#DDDCEF" stroke="#332288" stroke-width="0.50"/>
+    <line x1="118.00" y1="40.20" x2="118.00" y2="51.20" stroke="#117733" stroke-width="0.95" stroke-linecap="round"/>
+    <line x1="120.50" y1="40.20" x2="120.50" y2="51.20" stroke="#117733" stroke-width="0.95" stroke-linecap="round"/>
+    <ellipse cx="143.5" cy="45.7" rx="10.2" ry="4.8" transform="rotate(-16 143.5 45.7)" fill="#F1F0F8" stroke="#332288" stroke-width="0.5"/>
+    <text x="138.90" y="46.60" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.30" fill="#111827" text-anchor="start"><tspan x="138.90" y="46.60" font-size="2.30" font-weight="700" font-style="italic">Σ</tspan><tspan x="140.25" y="47.24" font-size="1.66" font-weight="700" font-style="normal">3</tspan><tspan x="141.25" y="47.24" font-size="1.66" font-weight="700" font-style="normal">×</tspan><tspan x="142.25" y="47.24" font-size="1.66" font-weight="700" font-style="normal"> 3</tspan><tspan x="144.06" y="46.60" font-size="2.30" font-weight="700" font-style="normal">+</tspan><tspan x="145.74" y="46.60" font-size="2.30" font-weight="700" font-style="italic">λ</tspan><tspan x="147.30" y="46.60" font-size="2.30" font-weight="700" font-style="italic">I</tspan></text>
+    <text x="117.91" y="58.60" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.50" fill="#111827" text-anchor="start"><tspan x="117.91" y="58.60" font-size="2.50" font-weight="700" font-style="italic">d</tspan><tspan x="119.41" y="59.30" font-size="1.80" font-weight="700" font-style="normal">MGC</tspan><tspan x="124.01" y="58.60" font-size="2.50" font-weight="700" font-style="normal">=</tspan><tspan x="126.26" y="58.60" font-size="2.50" font-weight="700" font-style="italic">Δ</tspan><tspan x="127.86" y="57.70" font-size="1.80" font-weight="700" font-style="italic">T</tspan><tspan x="129.55" y="58.60" font-size="2.50" font-weight="700" font-style="normal">(</tspan><tspan x="130.55" y="58.60" font-size="2.50" font-weight="700" font-style="italic">Σ</tspan><tspan x="132.05" y="59.30" font-size="1.80" font-weight="700" font-style="italic">u</tspan><tspan x="134.05" y="58.60" font-size="2.50" font-weight="700" font-style="normal">+</tspan><tspan x="136.29" y="58.60" font-size="2.50" font-weight="700" font-style="italic">λ</tspan><tspan x="137.99" y="58.60" font-size="2.50" font-weight="700" font-style="italic">I</tspan><tspan x="138.84" y="58.60" font-size="2.50" font-weight="700" font-style="normal">)</tspan><tspan x="139.84" y="57.70" font-size="1.80" font-weight="700" font-style="normal">−</tspan><tspan x="140.89" y="57.70" font-size="1.80" font-weight="700" font-style="normal">1</tspan><tspan x="142.49" y="58.60" font-size="2.50" font-weight="700" font-style="italic">Δ</tspan></text>
+    <text x="131.00" y="66.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Checks if edge colors match;</text>
+    <text x="131.00" y="71.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">smooths noise before scoring.</text>
+    <rect x="105.00" y="79.50" width="52.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#7EB490" stroke-width="0.55"/>
+    <text x="131.00" y="84.70" font-family="Arial" font-size="2.44" font-weight="700" fill="#117733" text-anchor="middle">B. Opponent Strip Cost</text>
+    <rect x="109.00" y="87.80" width="5.50" height="11.00" rx="0.40" fill="#F8FAFC" stroke="#117733" stroke-width="0.45"/>
+    <line x1="110.00" y1="90.60" x2="113.50" y2="90.60" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="110.00" y1="93.40" x2="113.50" y2="93.40" stroke="#117733" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="110.00" y1="96.20" x2="113.50" y2="96.20" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <rect x="115.50" y="87.80" width="7.00" height="11.00" rx="0.40" fill="#F8FAFC" stroke="#117733" stroke-width="0.45"/>
+    <line x1="116.50" y1="90.60" x2="121.50" y2="90.60" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="116.50" y1="93.40" x2="121.50" y2="93.40" stroke="#117733" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="116.50" y1="96.20" x2="121.50" y2="96.20" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <rect x="123.50" y="87.80" width="5.50" height="11.00" rx="0.40" fill="#F8FAFC" stroke="#117733" stroke-width="0.45"/>
+    <line x1="124.50" y1="90.60" x2="128.00" y2="90.60" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="124.50" y1="93.40" x2="128.00" y2="93.40" stroke="#117733" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="124.50" y1="96.20" x2="128.00" y2="96.20" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <rect x="130.00" y="87.80" width="6.50" height="11.00" rx="0.40" fill="#F8FAFC" stroke="#117733" stroke-width="0.45"/>
+    <line x1="131.00" y1="90.60" x2="135.50" y2="90.60" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="131.00" y1="93.40" x2="135.50" y2="93.40" stroke="#117733" stroke-width="0.50" stroke-linecap="round"/>
+    <line x1="131.00" y1="96.20" x2="135.50" y2="96.20" stroke="#111827" stroke-width="0.50" stroke-linecap="round"/>
+    <text x="144.11" y="94.50" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.92" fill="#117733" text-anchor="start"><tspan x="144.11" y="94.50" font-size="2.92" font-weight="700" font-style="italic">L</tspan><tspan x="145.71" y="95.32" font-size="2.10" font-weight="700" font-style="normal">0.5</tspan></text>
+    <text x="117.02" y="106.20" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.44" fill="#111827" text-anchor="start"><tspan x="117.02" y="106.20" font-size="2.44" font-weight="700" font-style="italic">C</tspan><tspan x="118.42" y="106.88" font-size="1.76" font-weight="700" font-style="italic">i</tspan><tspan x="118.97" y="106.88" font-size="1.76" font-weight="700" font-style="italic">j</tspan><tspan x="120.40" y="106.20" font-size="2.44" font-weight="700" font-style="normal">=</tspan><tspan x="122.59" y="106.20" font-size="2.44" font-weight="700" font-style="normal">½</tspan><tspan x="125.38" y="106.20" font-size="2.44" font-weight="700" font-style="italic">Σ</tspan><tspan x="127.23" y="106.20" font-size="2.44" font-weight="700" font-style="normal">|</tspan><tspan x="128.03" y="106.20" font-size="2.44" font-weight="700" font-style="italic">O</tspan><tspan x="129.73" y="106.88" font-size="1.76" font-weight="700" font-style="italic">i</tspan><tspan x="129.73" y="105.32" font-size="1.76" font-weight="700" font-style="italic">R</tspan><tspan x="131.76" y="106.20" font-size="2.44" font-weight="700" font-style="normal">+</tspan><tspan x="133.95" y="106.20" font-size="2.44" font-weight="700" font-style="italic">g</tspan><tspan x="135.20" y="106.88" font-size="1.76" font-weight="700" font-style="italic">i</tspan><tspan x="135.20" y="105.32" font-size="1.76" font-weight="700" font-style="italic">R</tspan><tspan x="136.89" y="106.20" font-size="2.44" font-weight="700" font-style="normal">−</tspan><tspan x="138.74" y="106.20" font-size="2.44" font-weight="700" font-style="italic">O</tspan><tspan x="140.44" y="106.88" font-size="1.76" font-weight="700" font-style="italic">j</tspan><tspan x="140.44" y="105.32" font-size="1.76" font-weight="700" font-style="italic">L</tspan><tspan x="141.54" y="106.20" font-size="2.44" font-weight="700" font-style="normal">|</tspan><tspan x="142.34" y="105.32" font-size="1.76" font-weight="700" font-style="normal">0</tspan><tspan x="143.39" y="105.32" font-size="1.76" font-weight="700" font-style="normal">.</tspan><tspan x="143.79" y="105.32" font-size="1.76" font-weight="700" font-style="normal">5</tspan></text>
+    <text x="131.00" y="113.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Aligns cut text &amp; colors;</text>
+    <text x="131.00" y="118.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">ignores tiny edge glitches.</text>
+    <rect x="105.00" y="127.00" width="52.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#C389A5" stroke-width="0.55"/>
+    <text x="131.00" y="132.20" font-family="Arial" font-size="2.44" font-weight="700" fill="#882255" text-anchor="middle">C. Contour &amp; Isophote</text>
+    <path d="M109.5,135.8 C115.0,138.6 111.0,143.8 116.5,146.6" fill="none" stroke="#882255" stroke-width="0.80" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M121.0,135.8 C126.5,138.6 122.5,143.8 128.0,146.6" fill="none" stroke="#267367" stroke-width="0.80" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="113.70" y1="141.00" x2="123.50" y2="141.00" stroke="#117733" stroke-width="0.60" stroke-linecap="round" stroke-dasharray="1.2 0.9" marker-end="url(#arr-teal)"/>
+    <text x="134.81" y="142.00" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.40" fill="#111827" text-anchor="start"><tspan x="134.81" y="142.00" font-size="2.40" font-weight="400" font-style="italic">J</tspan><tspan x="136.24" y="142.00" font-size="2.40" font-weight="400" font-style="normal">=</tspan><tspan x="138.32" y="142.00" font-size="2.40" font-weight="400" font-style="italic">G</tspan><tspan x="139.72" y="142.67" font-size="1.73" font-weight="400" font-style="italic">σ</tspan><tspan x="141.21" y="142.00" font-size="2.40" font-weight="400" font-style="normal">*</tspan><tspan x="142.66" y="142.00" font-size="2.40" font-weight="400" font-style="normal">(</tspan><tspan x="143.56" y="142.00" font-size="2.40" font-weight="400" font-style="normal">∇</tspan><tspan x="145.41" y="142.00" font-size="2.40" font-weight="400" font-style="italic">I</tspan><tspan x="146.55" y="142.00" font-size="2.40" font-weight="400" font-style="normal">∇</tspan><tspan x="148.40" y="142.00" font-size="2.40" font-weight="400" font-style="italic">I</tspan><tspan x="149.15" y="141.14" font-size="1.73" font-weight="400" font-style="italic">T</tspan><tspan x="150.29" y="142.00" font-size="2.40" font-weight="400" font-style="normal">)</tspan></text>
+    <text x="131.00" y="153.60" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Matches curved shapes &amp;</text>
+    <text x="131.00" y="158.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">extends lines across worn</text>
+    <text x="131.00" y="163.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">gaps to find neighbors.</text>
+  </g>
+  <g id="phase-4">
+    <rect x="167.50" y="32.00" width="52.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.55"/>
+    <text x="193.50" y="37.20" font-family="Arial" font-size="2.44" font-weight="700" fill="#332288" text-anchor="middle">2×2 Cycle &amp; Line DP</text>
+    <line x1="173.50" y1="42.00" x2="183.50" y2="42.00" stroke="#117733" stroke-width="0.70" stroke-linecap="round"/>
+    <line x1="183.50" y1="42.00" x2="183.50" y2="50.00" stroke="#117733" stroke-width="0.70" stroke-linecap="round"/>
+    <line x1="183.50" y1="50.00" x2="173.50" y2="50.00" stroke="#117733" stroke-width="0.70" stroke-linecap="round"/>
+    <line x1="173.50" y1="50.00" x2="173.50" y2="42.00" stroke="#117733" stroke-width="0.70" stroke-linecap="round"/>
+    <circle cx="173.50" cy="42.00" r="1.55" fill="#DDDCEF" stroke="#332288" stroke-width="0.50"/>
+    <circle cx="183.50" cy="42.00" r="1.55" fill="#DDDCEF" stroke="#332288" stroke-width="0.50"/>
+    <circle cx="183.50" cy="50.00" r="1.55" fill="#DDDCEF" stroke="#332288" stroke-width="0.50"/>
+    <circle cx="173.50" cy="50.00" r="1.55" fill="#DDDCEF" stroke="#332288" stroke-width="0.50"/>
+    <text x="192.64" y="47.00" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.36" fill="#111827" text-anchor="start"><tspan x="192.64" y="47.00" font-size="2.36" font-weight="400" font-style="italic">S</tspan><tspan x="193.79" y="47.00" font-size="2.36" font-weight="400" font-style="normal">(</tspan><tspan x="194.69" y="47.00" font-size="2.36" font-weight="400" font-style="italic">a</tspan><tspan x="195.94" y="47.00" font-size="2.36" font-weight="400" font-style="normal">,</tspan><tspan x="196.44" y="47.00" font-size="2.36" font-weight="400" font-style="italic">b</tspan><tspan x="197.64" y="47.00" font-size="2.36" font-weight="400" font-style="normal">)</tspan><tspan x="198.90" y="47.00" font-size="2.36" font-weight="400" font-style="normal">∝</tspan><tspan x="200.91" y="47.00" font-size="2.36" font-weight="400" font-style="normal">min</tspan><tspan x="204.81" y="47.00" font-size="2.36" font-weight="400" font-style="normal">(</tspan><tspan x="205.71" y="47.00" font-size="2.36" font-weight="400" font-style="italic">L</tspan><tspan x="206.96" y="47.66" font-size="1.70" font-weight="400" font-style="normal">2</tspan><tspan x="207.91" y="47.66" font-size="1.70" font-weight="400" font-style="normal">×</tspan><tspan x="208.86" y="47.66" font-size="1.70" font-weight="400" font-style="normal"> 2</tspan><tspan x="210.30" y="47.00" font-size="2.36" font-weight="400" font-style="normal">,</tspan><tspan x="211.16" y="47.00" font-size="2.36" font-weight="400" font-style="normal">4</tspan><tspan x="212.46" y="47.00" font-size="2.36" font-weight="400" font-style="normal">)</tspan></text>
+    <text x="193.50" y="58.60" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Keeps pairs that agree in</text>
+    <text x="193.50" y="63.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">square loops, then sets</text>
+    <text x="193.50" y="68.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">outer walls &amp; swaps tiles.</text>
+    <rect x="167.50" y="79.50" width="52.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#7EB490" stroke-width="0.55"/>
+    <text x="193.50" y="84.70" font-family="Arial" font-size="2.44" font-weight="700" fill="#117733" text-anchor="middle">Global Path &amp; Or-Opt</text>
+    <circle cx="173.00" cy="93.20" r="1.85" fill="#D5EAD9" stroke="#117733" stroke-width="0.50"/>
+    <line x1="174.90" y1="93.20" x2="180.40" y2="93.20" stroke="#117733" stroke-width="0.60" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+    <circle cx="182.50" cy="93.20" r="1.85" fill="#D5EAD9" stroke="#117733" stroke-width="0.50"/>
+    <line x1="184.40" y1="93.20" x2="189.90" y2="93.20" stroke="#117733" stroke-width="0.60" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+    <circle cx="192.00" cy="93.20" r="1.85" fill="#D5EAD9" stroke="#117733" stroke-width="0.50"/>
+    <line x1="193.90" y1="93.20" x2="199.40" y2="93.20" stroke="#117733" stroke-width="0.60" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+    <circle cx="201.50" cy="93.20" r="1.85" fill="#D5EAD9" stroke="#117733" stroke-width="0.50"/>
+    <line x1="203.40" y1="93.20" x2="208.90" y2="93.20" stroke="#117733" stroke-width="0.60" stroke-linecap="round" marker-end="url(#arr-teal)"/>
+    <circle cx="211.00" cy="93.20" r="1.85" fill="#D5EAD9" stroke="#117733" stroke-width="0.50"/>
+    <text x="193.50" y="105.50" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Orders strips left-to-right,</text>
+    <text x="193.50" y="110.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">moves misplaced groups &amp;</text>
+    <text x="193.50" y="115.80" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">splits unsure joins.</text>
+    <rect x="167.50" y="127.00" width="52.00" height="44.50" rx="1.60" fill="#FFFFFF" stroke="#C389A5" stroke-width="0.55"/>
+    <text x="193.50" y="132.20" font-family="Arial" font-size="2.44" font-weight="700" fill="#882255" text-anchor="middle">Zipper &amp; SE(2) Graph</text>
+    <line x1="173.00" y1="146.20" x2="182.50" y2="138.80" stroke="#117733" stroke-width="0.65" stroke-linecap="round"/>
+    <line x1="182.50" y1="138.80" x2="190.00" y2="146.20" stroke="#117733" stroke-width="0.65" stroke-linecap="round"/>
+    <line x1="173.00" y1="146.20" x2="190.00" y2="146.20" stroke="#117733" stroke-width="0.65" stroke-linecap="round"/>
+    <circle cx="173.00" cy="146.20" r="1.55" fill="#ECD6E1" stroke="#882255" stroke-width="0.50"/>
+    <circle cx="182.50" cy="138.80" r="1.55" fill="#ECD6E1" stroke="#882255" stroke-width="0.50"/>
+    <circle cx="190.00" cy="146.20" r="1.55" fill="#ECD6E1" stroke="#882255" stroke-width="0.50"/>
+    <text x="200.50" y="143.20" font-family="Cambria, Times New Roman, Georgia, serif" font-size="2.66" fill="#111827" text-anchor="start"><tspan x="200.50" y="143.20" font-size="2.66" font-weight="700" font-style="italic">z</tspan><tspan x="201.75" y="143.94" font-size="1.92" font-weight="700" font-style="italic">i</tspan><tspan x="203.32" y="143.20" font-size="2.66" font-weight="700" font-style="normal">=</tspan><tspan x="205.67" y="143.20" font-size="2.66" font-weight="700" font-style="italic">e</tspan><tspan x="207.07" y="142.24" font-size="1.92" font-weight="700" font-style="italic">i</tspan><tspan x="207.67" y="142.24" font-size="1.92" font-weight="700" font-style="italic">θ</tspan><tspan x="208.77" y="142.78" font-size="1.38" font-weight="700" font-style="italic">i</tspan></text>
+    <text x="193.50" y="154.00" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Fills corner gaps &amp; fine-</text>
+    <text x="193.50" y="159.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">tunes all piece angles so</text>
+    <text x="193.50" y="164.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">edges fit with no overlap.</text>
+  </g>
+  <g id="phase-5">
+    <rect x="230.00" y="32.00" width="40.00" height="38.00" rx="1.60" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.55"/>
+    <text x="250.00" y="37.20" font-family="Arial" font-size="2.42" font-weight="700" fill="#334155" text-anchor="middle">Pose Verification</text>
+    <text x="250.00" y="44.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Checks seam energy</text>
+    <text x="250.00" y="49.50" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">&amp; 0-collision fit.</text>
+    <text x="250.00" y="56.00" font-family="Arial" font-size="2.16" font-weight="700" fill="#117733" text-anchor="middle">No fabrication;</text>
+    <text x="250.00" y="61.20" font-family="Arial" font-size="2.16" font-weight="700" fill="#117733" text-anchor="middle">abstains on ties.</text>
+    <line x1="250.00" y1="70.00" x2="250.00" y2="76.20" stroke="#334155" stroke-width="0.70" stroke-linecap="round" marker-end="url(#arr-slat)"/>
+    <rect x="230.00" y="76.50" width="40.00" height="40.50" rx="1.60" fill="#FFFFFF" stroke="#94A3B8" stroke-width="0.55"/>
+    <text x="250.00" y="81.80" font-family="Arial" font-size="2.42" font-weight="700" fill="#334155" text-anchor="middle">Staged Artifacts</text>
+    <text x="250.00" y="89.00" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Assembly image,</text>
+    <text x="250.00" y="94.50" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">seam overlay, SE(2)</text>
+    <text x="250.00" y="100.00" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">poses, groups &amp;</text>
+    <text x="250.00" y="105.50" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">diagnostics.</text>
+    <line x1="250.00" y1="117.00" x2="250.00" y2="123.70" stroke="#333333" stroke-width="0.70" stroke-linecap="round" stroke-dasharray="1.6 1.1" marker-end="url(#arr-gray)"/>
+    <rect x="230.00" y="124.00" width="40.00" height="46.50" rx="1.60" fill="#FFFFFF" stroke="#334155" stroke-width="0.60" stroke-dasharray="2.0 1.2"/>
+    <text x="250.00" y="129.50" font-family="Arial" font-size="2.42" font-weight="700" fill="#334155" text-anchor="middle">Blind Evaluation</text>
+    <text x="250.00" y="134.80" font-family="Arial" font-size="2.12" font-weight="700" fill="#882255" text-anchor="middle" font-style="italic">(Post-solve only)</text>
+    <text x="250.00" y="142.50" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">DPA, gauge MAE,</text>
+    <text x="250.00" y="148.00" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Adjacency F1,</text>
+    <text x="250.00" y="153.50" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">Missing-F1 &amp;</text>
+    <text x="250.00" y="159.00" font-family="Arial" font-size="2.16" font-weight="700" fill="#111827" text-anchor="middle">0-outlier rate.</text>
+  </g>
+  <g id="runtime-bar">
+    <rect x="4.00" y="176.50" width="268.00" height="22.00" rx="2.00" fill="#F4F6F8" stroke="#94A3B8" stroke-width="0.60"/>
+    <text x="10.00" y="182.60" font-family="Arial" font-size="2.34" font-weight="700" fill="#111827" text-anchor="start">PORTABLE TRI-BACKEND EXECUTION SUBSTRATE (ABI v1 — Identical Deterministic Semantics)</text>
+    <rect x="8.00" y="185.00" width="80.00" height="11.20" rx="1.30" fill="#FFFFFF" stroke="#9189C1" stroke-width="0.50"/>
+    <text x="48.00" y="189.60" font-family="Arial" font-size="2.24" font-weight="700" fill="#332288" text-anchor="middle">1. Python 3.11+ Core</text>
+    <text x="48.00" y="194.20" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">NumPy / SciPy / Pillow reference</text>
+    <rect x="92.00" y="185.00" width="96.00" height="11.20" rx="1.30" fill="#FFFFFF" stroke="#7DB7AD" stroke-width="0.50"/>
+    <text x="140.00" y="189.60" font-family="Arial" font-size="2.24" font-weight="700" fill="#267367" text-anchor="middle">2. C++20 Accelerator (_fl_core)</text>
+    <text x="140.00" y="194.20" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">Contours, arc votes, MGC &amp; reciprocal links</text>
+    <rect x="192.00" y="185.00" width="76.00" height="11.20" rx="1.30" fill="#FFFFFF" stroke="#7EB490" stroke-width="0.50"/>
+    <text x="230.00" y="189.60" font-family="Arial" font-size="2.24" font-weight="700" fill="#117733" text-anchor="middle">3. WebAssembly Worker</text>
+    <text x="230.00" y="194.20" font-family="Arial" font-size="2.12" font-weight="700" fill="#111827" text-anchor="middle">Emscripten SIMD128 offline browser</text>
+  </g>
+</svg>
