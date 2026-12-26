@@ -1,4 +1,4 @@
-# Shardelix architecture (V15.0.1)
+# Shardelix architecture (V15.1.0)
 
 This guide maps the geometry-routed classical computer vision modules, blind vs.
 reference-assisted boundaries, and tri-backend C++20 / WebAssembly / Python

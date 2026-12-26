@@ -9,7 +9,7 @@
 Reassemble shuffled, rotated, irregular and partially missing fragments from
 their observed geometry and pixels. No training, OCR or GPU required.
 
-[![Version](https://img.shields.io/badge/version-15.0.1-2463eb?style=flat-square)](docs/releases/v15.0.1.md)
+[![Version](https://img.shields.io/badge/version-15.1.0-2463eb?style=flat-square)](docs/releases/v15.1.0.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-139b85?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599c?style=flat-square&logo=cplusplus)](cpp/)

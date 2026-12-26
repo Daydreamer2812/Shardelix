@@ -2,6 +2,7 @@
 
 | Version | Main change |
 |:--|:--|
+| [15.1.0](v15.1.0.md) | Pure-classical blind SOTA solvers, C++20 reciprocal kernel, and IEEE figures |
 | [15.0.1](v15.0.1.md) | Safe result publication, runtime diagnostics and installation checks |
 | [15.0.0](v15.0.0.md) | Evidence-aware physical scans, bounded pose refinement and reproducible evaluation |
 | [14.5.0](v14.5.0.md) | Robust patch phase, band-phase and ink-weighted scan matching |
