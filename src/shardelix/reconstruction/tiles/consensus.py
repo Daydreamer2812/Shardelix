@@ -47,6 +47,8 @@ def profiles(pieces,depth=1):
     return _profiles_reference(pieces,depth)
 
 def edge_costs(pieces,rotations,metric="hybrid",gradient=.35,depth=1):
+    if metric=="mgc3":
+        return _mgc3_edge_costs(pieces,rotations)
     desc=profiles(pieces,depth);m=len(desc)
     lens=np.array([len(e) for e,g in desc]);raw=np.full((m,m),np.inf,np.float32)
     for length in np.unique(lens):
@@ -76,6 +78,39 @@ def edge_costs(pieces,rotations,metric="hybrid",gradient=.35,depth=1):
                 along=cdist(dd.reshape(len(ii),-1),rev.reshape(len(ii),-1),"cityblock")/n
                 cost=(1-gradient)*base+gradient*predicted+.08*along
         cost=(cost+cost.T)*.5
+        if not rotations:cost[(ii[:,None]%4+2)%4!=ii[None,:]%4]=np.inf
+        cost[ii[:,None]//4==ii[None,:]//4]=np.inf
+        raw[np.ix_(ii,ii)]=cost.astype(np.float32)
+    return raw
+
+
+def _mgc3_edge_costs(pieces,rotations,shrink=.05):
+    """Gallagher CVPR 2012 full 3x3 RGB covariance Mahalanobis compatibility."""
+    m=4*len(pieces);descs=[]
+    for p in pieces:
+        a=p.rgba[:,:,:3].astype(np.float64)/255.
+        for z in (a.transpose(1,0,2),a[:,::-1],a[::-1,::-1].transpose(1,0,2),a[::-1]):
+            e=z[:,0];q=z[:,min(1,z.shape[1]-1)];descs.append((e,e-q))
+    lens=np.array([len(e) for e,g in descs]);raw=np.full((m,m),np.inf,np.float32)
+    dummy=np.array([[0.,0.,0.],[1.,1.,1.],[-1.,1.,-1.],[0.,-1.,1.],[1.,0.,-1.],
+                    [-1.,-1.,1.],[1.,-1.,0.],[-1.,0.,-1.],[0.,1.,1.]],np.float64)/255.
+    reg=(shrink/(255.*255.)+1e-6)*np.eye(3)
+    for L in np.unique(lens):
+        ii=np.flatnonzero(lens==L);K=len(ii)
+        E=np.stack([descs[k][0] for k in ii]);G=np.stack([descs[k][1] for k in ii])
+        mu=G.mean(axis=1);inv_cov=np.empty((K,3,3),np.float64)
+        for k in range(K):
+            aug=np.vstack([G[k],dummy])
+            inv_cov[k]=np.linalg.inv(np.cov(aug.T)+reg)
+        E_rev=E[:,::-1,:];cost=np.empty((K,K),np.float64)
+        for lo in range(0,K,64):
+            hi=min(K,lo+64)
+            df=E_rev[None,:,:,:]-E[lo:hi,None,:,:]-mu[lo:hi,None,None,:]
+            s1=np.sqrt(np.maximum(0.,np.einsum("bklc,bcd,bkld->bkl",df,inv_cov[lo:hi],df))).mean(axis=2)
+            db=E[lo:hi,None,:,:]-E_rev[None,:,:,:]-mu[None,:,None,:]
+            s2=np.sqrt(np.maximum(0.,np.einsum("bklc,kcd,bkld->bkl",db,inv_cov,db))).mean(axis=2)
+            cost[lo:hi]=.5*(s1+s2)
+        cost=.5*(cost+cost.T)
         if not rotations:cost[(ii[:,None]%4+2)%4!=ii[None,:]%4]=np.inf
         cost[ii[:,None]//4==ii[None,:]//4]=np.inf
         raw[np.ix_(ii,ii)]=cost.astype(np.float32)

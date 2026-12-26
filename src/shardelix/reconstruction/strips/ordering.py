@@ -23,7 +23,10 @@ def is_documentlike(pieces):
     white = (samples.min(axis=1)>225).mean()
     dark = (samples.mean(axis=1)<150).mean()
     neutral = (np.ptp(samples.astype(int),axis=1)<25).mean()
-    return white>.52 and .015<dark<.38 and neutral>.90
+    # Documents with embedded color figures/headings still have neutral white paper.
+    bg = samples[samples.mean(axis=1)>200]
+    bg_neutral = (np.ptp(bg.astype(int),axis=1)<25).mean() if len(bg) else 0.
+    return bool(white>.52 and .015<dark<.38 and (neutral>.90 or bg_neutral>.90))
 
 def _ink(a,axis=0):
     if axis: a=a.transpose(1,0,2)
@@ -31,6 +34,85 @@ def _ink(a,axis=0):
     v=1-(.299*rgb[:,:,0]+.587*rgb[:,:,1]+.114*rgb[:,:,2])/255
     v[a[:,:,3]==0]=0
     return v
+
+def _rgb(a, axis=0):
+    if axis: a = a.transpose(1, 0, 2)
+    rgb = a[:, :, :3].astype(np.float32) / 255.
+    if a.shape[2] == 4:
+        mask = a[:, :, 3] == 0
+        if np.any(mask): rgb = rgb.copy(); rgb[mask] = 1.
+    return rgb
+
+
+def _opponent_lp_costs(images_rgb, p=0.5, rotations=False, max_samples=1400):
+    """Perceptual opponent-color (Y, R-G, Y-B) bidirectional gradient L_p cost.
+
+    Uses Pomeranz et al. (CVPR 2011) fractional norm (p=0.5) for small/medium
+    strip sets and falls back to vectorized L1 for large sets.
+    """
+    n = len(images_rgb)
+    h = min(max_samples, max(x.shape[0] for x in images_rgb))
+    def to_opp(x):
+        r, g, b = x[:, :, 0], x[:, :, 1], x[:, :, 2]
+        return np.stack([0.299 * r + 0.587 * g + 0.114 * b,
+                         0.5 * (r - g),
+                         0.5 * (0.5 * (r + g) - b)], axis=2)
+    def side(x, right):
+        x = to_opp(x)
+        if right: x = x[:, ::-1]
+        d = min(1, x.shape[1] - 1)
+        e = x[:, 0]; g = (e - x[:, d]) / max(d, 1)
+        if x.shape[0] != h:
+            xx = np.linspace(0, len(e) - 1, h)
+            e = np.stack([np.interp(xx, np.arange(len(e)), e[:, c]) for c in range(3)], axis=1)
+            g = np.stack([np.interp(xx, np.arange(len(g)), g[:, c]) for c in range(3)], axis=1)
+        return e.reshape(-1), g.reshape(-1)
+    L, Lg = map(np.asarray, zip(*(side(x, False) for x in images_rgb)))
+    R, Rg = map(np.asarray, zip(*(side(x, True) for x in images_rgb)))
+    def pair(a, ag, b, bg):
+        if p == 1.0 or n > 160:
+            m = 0.5 * (cdist(a + ag, b, "cityblock") + cdist(a, b + bg, "cityblock")) / a.shape[1]
+        else:
+            ap = a + ag; bp = b + bg
+            m = np.empty((len(a), len(b)), np.float64)
+            for i in range(len(a)):
+                m[i] = 0.5 * ((np.abs(ap[i] - b) ** p).mean(axis=1) +
+                              (np.abs(a[i] - bp) ** p).mean(axis=1))
+        np.fill_diagonal(m, np.inf)
+        return m
+    m0 = pair(R, Rg, L, Lg)
+    if not rotations: return m0
+    Lr, Lgr = map(np.asarray, zip(*(side(x[::-1, ::-1], False) for x in images_rgb)))
+    Rr, Rgr = map(np.asarray, zip(*(side(x[::-1, ::-1], True) for x in images_rgb)))
+    A = np.empty((2, 2, n, n))
+    A[0, 0] = m0; A[1, 1] = m0.T
+    A[0, 1] = pair(R, Rg, Lr, Lgr); A[1, 0] = pair(Rr, Rgr, L, Lg)
+    return A
+
+
+def _outer_blank_width(im, right=False):
+    col = im.mean(axis=0)
+    if right: col = col[::-1]
+    nz = np.flatnonzero(col >= 0.005)
+    return int(nz[0]) if len(nz) else len(col)
+
+
+def _place_blanks(empty, core, c_left, c_right, widths, margin_threshold=0.015):
+    """Balance outer whitespace widths when placing indistinguishable blank strips."""
+    a = float(c_left[:, 0].mean()); b = float(c_right[:, -1].mean())
+    if a < margin_threshold and b >= margin_threshold:
+        count = len(empty)
+    elif b < margin_threshold and a >= margin_threshold:
+        count = 0
+    else:
+        lw = _outer_blank_width(c_left, right=False)
+        rw = _outer_blank_width(c_right, right=True)
+        ew = [int(widths[i]) for i in empty]
+        tot_e = sum(ew)
+        count = min(range(len(empty) + 1),
+                    key=lambda k: abs((lw + sum(ew[:k])) - (rw + tot_e - sum(ew[:k]))))
+    return np.r_[empty[:count], core, empty[count:]]
+
 
 def _profiles(images,depth,max_samples=1400):
     height=max(x.shape[0] for x in images)
@@ -149,15 +231,28 @@ def _relocate(cost,order,max_length=5,passes=15):
         order=np.r_[rest[:idx],block,rest[idx:]]
     return order
 
-def _border_cost(images, strength):
+def _border_cost(images, strength, *, rotations=False, depth=1):
     # Outer page borders are often blank. Penalize endpoints that cut through
     # ink, rather than rewarding a spurious white-to-white internal connection.
-    l=np.array([x[:,0].mean() for x in images])
-    r=np.array([x[:,-1].mean() for x in images])
+    # Always detect margin existence on the outermost 1-px column (narrow 2-3px
+    # real margins still have col 0 blank), while blending multi-px depth into
+    # the penalty so internal 1-px character gaps do not mimic real margins.
+    l1=np.array([x[:,0].mean() for x in images])
+    r1=np.array([x[:,-1].mean() for x in images])
+    if depth>1:
+        lm=np.array([x[:,:min(depth,x.shape[1])].mean() for x in images])
+        rm=np.array([x[:,max(0,x.shape[1]-depth):].mean() for x in images])
+        l=0.7*l1+0.3*lm;r=0.7*r1+0.3*rm
+    else:
+        l,r=l1,r1
     scale=max(float(np.median(np.r_[l,r])),.015)
+    # With unknown 180-degree flips, a blank outer margin may start on either side.
+    if rotations:
+        if min(l1.min(),r1.min())>=.015:return np.zeros_like(l),np.zeros_like(r)
+        return strength*l/scale,strength*r/scale
     # Disable a margin prior when the page is cropped through text.
-    return (strength*l/scale if l.min()<.015 else np.zeros_like(l),
-            strength*r/scale if r.min()<.015 else np.zeros_like(r))
+    return (strength*l/scale if l1.min()<.015 else np.zeros_like(l),
+            strength*r/scale if r1.min()<.015 else np.zeros_like(r))
 
 def _assign_with_border(c):
     n=len(c)-1
@@ -189,7 +284,7 @@ def chain(m,normalization=.5, widths=None,slots=None,borders=None):
         # repairs a falsely joined blank margin seam.
         candidates.append(min((np.roll(o,k) for k in range(n)),key=lambda o:_chain_energy(c,o)))
     best=min(candidates,key=lambda o:_chain_energy(c,o))
-    return _relocate(c,best,passes=16 if n<=128 else 2)
+    return _relocate(c,best,max_length=10,passes=24 if n<=256 else 12)
 
 def refine_chain_global(m, order, borders=None, *, normalization=.5, top_k=8, seconds=1.5):
     """Bounded directed path refinement using assignment lower bounds.
@@ -280,17 +375,20 @@ def _projection_cost(images):
 
 def _solve_document_v5(pieces,shape=None,grid=None,rotations=False,**params):
     """Blind document path. Images only, optional public canvas/grid dimensions."""
-    config={**DEFAULT,**params};normalization=config.pop("normalization");margins=config.pop("margins");blank_split=config.pop("blank_split");projection=float(config.pop("projection",0.))
+    config={**DEFAULT,**params};normalization=config.pop("normalization");margins=config.pop("margins");blank_split=config.pop("blank_split");projection=float(config.pop("projection",0.2 if rotations else 0.))
+    color_weight=float(config.pop("color_weight",0.7 if config.get("metric")=="gradient" and config.get("shift",0)==0 else 0.))
+    refine_global=bool(config.pop("refine_global",True))
     axis=int(grid is not None and grid[1]==1 and grid[0]>1)
     turns=np.zeros(len(pieces),int)
-    canonical=[]
+    canonical=[];canon_rgb=[]
     for i,p in enumerate(pieces):
         a=p.rgba
         if rotations and ((axis==0 and a.shape[0]<a.shape[1]) or (axis==1 and a.shape[1]<a.shape[0])):
             turns[i]=1;a=p.rotated(1)
         canonical.append(_ink(a,axis))
+        canon_rgb.append(_rgb(a,axis))
     widths=np.array([x.shape[1] for x in canonical])
-    left,right=_border_cost(canonical,margins)
+    margin_depth=min(3,max(1,int(widths.min())))
     slots=None
     if grid is not None and shape is not None:
         from shardelix.reconstruction.tiles.straight import _grid_bounds
@@ -299,54 +397,87 @@ def _solve_document_v5(pieces,shape=None,grid=None,rotations=False,**params):
     if len(pieces)==1:
         order=np.array([0]);signs=np.zeros(1,int)
     else:
-        raw=document_costs(canonical,rotations=rotations,**config)
+        blank=np.array([x.max()<.004 for x in canonical])
+        nonblank=np.flatnonzero(~blank);empty=np.flatnonzero(blank)
+        use_blank_split=bool(blank_split and len(empty) and len(nonblank)>1 and (slots is None or len(set(slots))==1))
+        work_idx=nonblank if use_blank_split else np.arange(len(canonical))
+        work_imgs=[canonical[i] for i in work_idx]
+        work_rgb=[canon_rgb[i] for i in work_idx]
+        l1=np.array([x[:,0].mean() for x in work_imgs])
+        r1=np.array([x[:,-1].mean() for x in work_imgs])
+        lm=np.array([x[:,:min(margin_depth,x.shape[1])].mean() for x in work_imgs])
+        rm=np.array([x[:,max(0,x.shape[1]-margin_depth):].mean() for x in work_imgs])
+        l_pen=0.7*l1+0.3*lm;r_pen=0.7*r1+0.3*rm
+        scale_b=max(float(np.median(np.r_[l_pen,r_pen])),.015)
+        raw=document_costs(work_imgs,rotations=rotations,**config)
+        if color_weight>0 and len(work_imgs)>1:
+            rc=_opponent_lp_costs(work_rgb,p=0.5,rotations=rotations)
+            sr=max(float(np.median(raw[np.isfinite(raw)])),1e-6)
+            sc=max(float(np.median(rc[np.isfinite(rc)])),1e-6)
+            raw=(1-color_weight)*raw/sr+color_weight*rc/sc
         if rotations:
             same=np.minimum(raw[0,0],raw[1,1]);flip_cost=np.minimum(raw[0,1],raw[1,0])
             s=_signed_tree(np.minimum(same,same.T),np.minimum(flip_cost,flip_cost.T),neighbors=12)
             seeds=[s]
             if projection:
-                line_same,line_flip=_projection_cost(canonical)
+                line_same,line_flip=_projection_cost(work_imgs)
                 seeds.append(_signed_tree(line_same,line_flip,neighbors=12))
-                scale=np.median(raw[np.isfinite(raw)])
+                scale=float(np.median(raw[np.isfinite(raw)]))
                 raw[0,0]+=projection*scale*line_same
                 raw[1,1]+=projection*scale*line_same
                 raw[0,1]+=projection*scale*line_flip
                 raw[1,0]+=projection*scale*line_flip
-            best=None;ids=np.arange(len(pieces))
+            smed=float(np.median(raw[np.isfinite(raw)]))
+            def _ori_border(sg):
+                lo_d=np.where(sg,r1,l1);ro_d=np.where(sg,l1,r1)
+                lo=np.where(sg,r_pen,l_pen);ro=np.where(sg,l_pen,r_pen)
+                return (margins*lo/scale_b if lo_d.min()<.015 else np.zeros_like(lo),
+                        margins*ro/scale_b if ro_d.min()<.015 else np.zeros_like(ro))
+            best=None;ids=np.arange(len(work_imgs))
+            w_widths=widths[work_idx] if (not use_blank_split and slots is not None) else None
+            w_slots=None if use_blank_split else slots
             for seed in seeds:
               for flip in (0,1):
-                signs=seed^flip
+                w_signs=seed^flip
                 for _ in range(4):
-                    mat=raw[signs[:,None],signs[None,:],ids[:,None],ids[None,:]]
-                    border=(np.where(signs,right,left),np.where(signs,left,right))
-                    order=chain(mat,normalization,widths if slots is not None else None,slots,border)
-                    new=_orientation_dp(raw,order)
-                    for q in (signs,new):
-                        e=float(raw[q[order[:-1]],q[order[1:]],order[:-1],order[1:]].sum())
-                        e+=float(np.median(raw[np.isfinite(raw)]))*(np.where(q,right,left)[order[0]]+np.where(q,left,right)[order[-1]])
-                        if best is None or e<best[0]:best=(e,order.copy(),q.copy())
-                    if np.array_equal(signs,new):break
-                    signs=new
-            _,order,signs=best
+                    mat=raw[w_signs[:,None],w_signs[None,:],ids[:,None],ids[None,:]]
+                    border=_ori_border(w_signs)
+                    w_order=chain(mat,normalization,w_widths,w_slots,border)
+                    new=_orientation_dp(raw,w_order)
+                    for q in (w_signs,new):
+                        blq,brq=_ori_border(q)
+                        e=float(raw[q[w_order[:-1]],q[w_order[1:]],w_order[:-1],w_order[1:]].sum())
+                        e+=smed*(blq[w_order[0]]+brq[w_order[-1]])
+                        if best is None or e<best[0]:best=(e,w_order.copy(),q.copy())
+                    if np.array_equal(w_signs,new):break
+                    w_signs=new
+            _,w_order,w_signs=best
+            if refine_global and len(work_imgs)<=128 and (w_slots is None or len(set(w_slots))==1):
+                mat=raw[w_signs[:,None],w_signs[None,:],ids[:,None],ids[None,:]]
+                w_order,_=refine_chain_global(mat,w_order,_ori_border(w_signs),normalization=normalization,top_k=8,seconds=0.5)
+            signs=np.zeros(len(pieces),int)
+            signs[work_idx]=w_signs
+            if use_blank_split:
+                core=work_idx[w_order]
+                c0=np.rot90(work_imgs[w_order[0]],2) if w_signs[w_order[0]] else work_imgs[w_order[0]]
+                c1=np.rot90(work_imgs[w_order[-1]],2) if w_signs[w_order[-1]] else work_imgs[w_order[-1]]
+                order=_place_blanks(empty,core,c0,c1,widths)
+            else:
+                order=w_order
         else:
             signs=np.zeros(len(pieces),int)
-            # Entirely white strips carry no ID/order evidence. Avoid placing
-            # all blank margins at one end, which shifts every content strip.
-            blank=np.array([x.max()<.004 for x in canonical])
-            nonblank=np.flatnonzero(~blank);empty=np.flatnonzero(blank)
-            if blank_split and len(empty) and len(nonblank)>1 and (slots is None or len(set(slots))==1):
-                bimgs=[canonical[i] for i in nonblank]
-                bl,br=_border_cost(bimgs,margins)
-                sub=chain(raw[np.ix_(nonblank,nonblank)],normalization,borders=(bl,br))
-                core=nonblank[sub]
-                a=canonical[core[0]][:,0].mean();b=canonical[core[-1]][:,-1].mean()
-                # With a missing/cropped margin on one side, use the other.
-                if a<.015 and b>=.015:count=len(empty)
-                elif b<.015 and a>=.015:count=0
-                else:count=(len(empty)+1)//2
-                order=np.r_[empty[:count],core,empty[count:]]
+            border=(margins*l_pen/scale_b if l1.min()<.015 else np.zeros_like(l_pen),
+                    margins*r_pen/scale_b if r1.min()<.015 else np.zeros_like(r_pen))
+            w_widths=widths[work_idx] if (not use_blank_split and slots is not None) else None
+            w_slots=None if use_blank_split else slots
+            w_order=chain(raw,normalization,w_widths,w_slots,border)
+            if refine_global and len(work_imgs)<=128 and (w_slots is None or len(set(w_slots))==1):
+                w_order,_=refine_chain_global(raw,w_order,border,normalization=normalization,top_k=8,seconds=0.5)
+            if use_blank_split:
+                core=work_idx[w_order]
+                order=_place_blanks(empty,core,work_imgs[w_order[0]],work_imgs[w_order[-1]],widths)
             else:
-                order=chain(raw,normalization,widths if slots is not None else None,slots,(left,right))
+                order=w_order
     poses={};offset=0
     for i in order:
         poses[pieces[i].id]=Pose(0 if axis else offset,offset if axis else 0,int((turns[i]+2*signs[i])%4))
@@ -455,10 +586,10 @@ def solve_document_strips(pieces,shape=None,grid=None,rotations=False,**params):
     if len(groups)<2 or any(len(v)!=2 for v in groups.values()):return poses,diag
     reps=[v[0] for v in groups.values()];partners={v[0]:v[1] for v in groups.values()}
     ims=[_ink(a) for a in canonical];sub=[ims[i] for i in reps]
-    conf={**DEFAULT,**params};w=conf.pop("normalization");margins=conf.pop("margins");conf.pop("blank_split");conf.pop("projection",None)
+    conf={**DEFAULT,**params};w=conf.pop("normalization");margins=conf.pop("margins");conf.pop("blank_split");conf.pop("projection",None);conf.pop("color_weight",None);conf.pop("refine_global",None)
     raw=document_costs(ims,rotations=True,**conf)
     raw_unique=raw[:,:,reps,:][:,:,:,reps]
-    l,r=_border_cost(sub,margins)
+    l,r=_border_cost(sub,margins,rotations=True)
     result=oriented_path_milp(raw_unique,l,r,w,top_k=8,timeout=8.)
     if result is None:return poses,{**diag,"duplicate_orbit_count":len(groups)}
     order,signs=result
@@ -467,7 +598,7 @@ def solve_document_strips(pieces,shape=None,grid=None,rotations=False,**params):
     for first in core:
         b=partners[first];target=np.rot90(canonical[first],2*q[first])
         q[b]=0 if np.array_equal(canonical[b],target) else 1
-    l0,r0=_border_cost(ims,margins)
+    l0,r0=_border_cost(ims,margins,rotations=True)
     scale=max(float(np.median(raw[np.isfinite(raw)])),1e-7)
     def value(order,sg):
         a=np.array(order[:-1]);b=np.array(order[1:])

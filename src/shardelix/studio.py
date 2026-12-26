@@ -30,7 +30,7 @@ def atomic_json(path,value):
 def worker(root: Path):
     status=root/"status.json"
     try:
-        conf=json.loads((root/"config.json").read_text())
+        conf=json.loads((root/"config.json").read_text(encoding="utf-8"))
         result=run_job(root,conf,lambda s:atomic_json(status,s))
         atomic_json(status,result)
         return 0
@@ -45,7 +45,7 @@ class State:
     def status(self):
         if self.job is None:return {"state":"idle","stage":"Ready"}
         p=self.job/"status.json"
-        try:s=json.loads(p.read_text())
+        try:s=json.loads(p.read_text(encoding="utf-8"))
         except (OSError,ValueError):s={"state":"running","stage":"Starting solver"}
         if self.process and self.process.poll() is not None and s["state"]=="running":
             s={"state":"error","stage":"Worker exited","error":"Solver process stopped; check memory or inputs."}
@@ -98,7 +98,7 @@ def serve(port=8765,open_browser=True):
                 if not self.local_host():self.send_error(403);return
                 u=urlparse(self.path)
                 if u.path=="/":
-                    html=Path(__file__).with_name("studio.html").read_text().replace("__SHARDELIX_VERSION__",__version__).replace("__SESSION_TOKEN__",state.token).replace("__NATIVE_UPLOAD_BYTES__",str(native_upload_limit(state.root,multipart=True))).encode()
+                    html=Path(__file__).with_name("studio.html").read_text(encoding="utf-8").replace("__SHARDELIX_VERSION__",__version__).replace("__SESSION_TOKEN__",state.token).replace("__NATIVE_UPLOAD_BYTES__",str(native_upload_limit(state.root,multipart=True))).encode()
                     self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.send_header("Content-Length",str(len(html)));self.end_headers();self.wfile.write(html)
                 elif u.path=="/api/status":self.reply(state.status())
                 elif u.path=="/api/file":

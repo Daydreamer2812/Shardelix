@@ -5,8 +5,8 @@ type: software
 license: MIT
 authors:
   - name: "Daydreamer2812"
-version: "15.0.1"
-date-released: 2026-11-28
+version: "15.1.0"
+date-released: 2026-12-26
 repository-code: "https://github.com/Daydreamer2812/Shardelix"
 url: "https://daydreamer2812.github.io/Shardelix/"
 abstract: "A CPU-only classical computer vision research framework for blind reconstruction of shuffled, rotated and partially missing digital image and document fragments, with sparse geometric matching, experimental eroded-boundary recovery, a C++20 acceleration core, Python API, and WebAssembly Studio."

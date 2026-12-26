@@ -17,6 +17,14 @@ def solve_grid_pose(pp,shape,grid,rotations,angle_mode,expected_count,params,aut
             d={**e,"identical_piece_count":d.get("identical_piece_count",0),"index_fallback_used":True,"prior_sparse_index":d.get("index_mode"),"prior_sparse_placed":len(p)}
             p=q
         d["dense_recovery_trial"]=attempt
+    if auto_tune and min(grid)==1 and expected_count==len(pp) and not params:
+        from shardelix.reconstruction.strips.ordering import is_documentlike,solve_document_strips
+        if is_documentlike(pp):
+            from shardelix.reconstruction.tiles.metrics import grid_objective
+            z,doc_d=solve_document_strips(pp,shape,grid,rotations)
+            if len(z)==len(pp) and (len(p)<len(pp) or grid_objective(pp,z,shape,grid)>grid_objective(pp,p,shape,grid)+1e-8):
+                p=z;d.pop("_unanchored_components",None)
+                d.update(doc_d,placed_fraction=1.,unanchored_component_count=0)
     if auto_tune and min(grid)==1 and expected_count>len(pp):
         from shardelix.reconstruction.strips.single_gap import solve_thin_missing
         recovered,gap=solve_thin_missing(pp,shape,grid,rotations)

@@ -218,6 +218,9 @@ def _shape(p, step):
     t=np.roll(v,-2,axis=0)-np.roll(v,2,axis=0)
     t/=np.maximum(np.linalg.norm(t,axis=1,keepdims=True),1e-6)
     core=ndi.binary_erosion(p.mask,iterations=3,border_value=0)
+    if int(core.sum())<int(.35*p.mask.sum()):
+        c1=ndi.binary_erosion(p.mask,iterations=1,border_value=0)
+        core=c1 if c1.any() else p.mask
     yy,xx=np.nonzero(core)
     stride=max(1,math.ceil(len(xx)/1800))
     samples=np.column_stack([xx[::stride]+.5,yy[::stride]+.5])
@@ -297,6 +300,9 @@ def _contact(a,b,R,t,tol, refine=True):
     da,db=ca-ca.mean(0),cb-cb.mean(0)
     texture=float(min(np.sqrt(np.mean(da*da)),np.sqrt(np.mean(db*db))))
     profile_similarity=float(np.sum(da*db)/max(1.,np.linalg.norm(da)*np.linalg.norm(db)))
+    # Reject textured seams whose color profiles actively contradict each other
+    # across the proposed boundary (typical of distractor/eroded false joins).
+    if texture>=10. and profile_similarity<-.15 and color>28.:return None
     score=(length+.25*total)*(0.25+0.75*min(1.,bend/9.))*math.exp(-color/55)-7*residual-150*overlap
     return score,R,t,{"contact_length":float(length),"median_gap":residual,"interior_overlap":float(overlap),"color_difference":color,"seam_bend_rms":bend,
         "arc_a":int(ai[len(ai)//2]),"arc_b":int(run[len(run)//2]),
@@ -388,6 +394,143 @@ def _pair_vectorized(a,b,desc_a,desc_b,tol):
         best.append(c)
         if len(best)==4:break
     return best
+
+
+def _refine_scan_component(shapes, group, candidates):
+    """Global SE(2) angular synchronization and sparse pose-graph refinement.
+
+    Eliminates greedy spanning-tree angular/translational drift on continuous
+    scans by jointly optimizing all loop-closing candidate constraints in
+    (theta, tx, ty) around the component center of mass with a soft_l1 loss.
+    Zero effect if fewer than 3 pieces or no redundant loop constraints exist.
+    """
+    if len(group) < 3 or len(group) > 256:
+        return group, False
+    from scipy.optimize import least_squares
+    from scipy.sparse import lil_matrix
+    nodes = sorted(group)
+    ix = {q: k for k, q in enumerate(nodes)}
+    centers = {q: shapes[q].points.mean(0) for q in nodes}
+    # Anchor the most-connected node to fix the global gauge without drift.
+    deg = Counter()
+    constraints = {}
+    for score, i, j, R, t, _ in candidates:
+        if i not in group or j not in group:
+            continue
+        Ai, ai = group[i]
+        Bj, bj = group[j]
+        err = float(np.linalg.norm((Ai @ R - Bj) @ centers[j] + Ai @ t + ai - bj))
+        da = abs(math.acos(float(np.clip(np.trace((Ai @ R).T @ Bj) * 0.5, -1.0, 1.0))))
+        if err > 14.0 or da > 0.24:
+            continue
+        key = (i, j)
+        if key not in constraints or score > constraints[key][0]:
+            dth = math.atan2(float(R[1, 0]), float(R[0, 0]))
+            constraints[key] = (float(score), R, t, dth)
+            deg[i] += 1
+            deg[j] += 1
+    if len(constraints) < len(group):
+        return group, False
+    root = max(nodes, key=lambda q: (deg[q], -q))
+    free = [q for q in nodes if q != root]
+    free_ix = {q: k for k, q in enumerate(free)}
+    n_free = len(free)
+
+    def _ang(M):
+        return math.atan2(float(M[1, 0]), float(M[0, 0]))
+
+    # Step 1: Spectral / iterative angular synchronization (12 passes) to warm-start
+    # consistent global rotations before nonlinear pose-graph refinement.
+    th = {q: _ang(group[q][0]) for q in nodes}
+    root_th = th[root]
+    for _ in range(12):
+        nxt = {}
+        for q in free:
+            acc = 0.0j
+            wsum = 0.0
+            for (i, j), (sc, _, _, dth) in constraints.items():
+                if i == q:
+                    acc += sc * np.exp(1j * (th[j] - dth))
+                    wsum += sc
+                elif j == q:
+                    acc += sc * np.exp(1j * (th[i] + dth))
+                    wsum += sc
+            nxt[q] = float(np.angle(acc)) if wsum > 0 and abs(acc) > 1e-6 else th[q]
+        th.update(nxt)
+        th[root] = root_th
+
+    x0 = np.array([v for q in free for v in (th[q], float(group[q][1][0]), float(group[q][1][1]))], dtype=np.float64)
+    # Keep original greedy poses if initialization drifted abnormally.
+    x_orig = np.array([v for q in free for v in (_ang(group[q][0]), float(group[q][1][0]), float(group[q][1][1]))], dtype=np.float64)
+    edges = list(constraints.items())
+    m_res = 3 * len(edges)
+
+    def unpack(x):
+        poses = {root: group[root]}
+        for k, q in enumerate(free):
+            a = float(x[3 * k])
+            poses[q] = (rotation(a), x[3 * k + 1 : 3 * k + 3].copy())
+        return poses
+
+    def residual(x):
+        p = unpack(x)
+        r = np.empty(m_res, dtype=np.float64)
+        for e_ix, ((i, j), (sc, R_ij, t_ij, _)) in enumerate(edges):
+            Ai, ai = p[i]
+            Bj, bj = p[j]
+            w = math.sqrt(min(3.0, max(0.25, sc / 25.0)))
+            d = (Ai @ R_ij - Bj) @ centers[j] + Ai @ t_ij + ai - bj
+            E = (Ai @ R_ij).T @ Bj
+            da = math.atan2(float(E[1, 0]), float(E[0, 0]))
+            r[3 * e_ix] = w * float(d[0])
+            r[3 * e_ix + 1] = w * float(d[1])
+            r[3 * e_ix + 2] = w * 28.0 * da
+        return r
+
+    def jac(x):
+        p = unpack(x)
+        J = lil_matrix((m_res, 3 * n_free), dtype=np.float64)
+        for e_ix, ((i, j), (sc, R_ij, t_ij, _)) in enumerate(edges):
+            Ai, _ = p[i]
+            Bj, _ = p[j]
+            w = math.sqrt(min(3.0, max(0.25, sc / 25.0)))
+            ui = Ai @ (R_ij @ centers[j] + t_ij)
+            vj = Bj @ centers[j]
+            row = 3 * e_ix
+            if i in free_ix:
+                ci = 3 * free_ix[i]
+                # d(R(a) u)/da = [-u_y, u_x]
+                J[row, ci] = -w * float(ui[1])
+                J[row + 1, ci] = w * float(ui[0])
+                J[row, ci + 1] = w
+                J[row + 1, ci + 2] = w
+                J[row + 2, ci] = -w * 28.0
+            if j in free_ix:
+                cj = 3 * free_ix[j]
+                J[row, cj] = w * float(vj[1])
+                J[row + 1, cj] = -w * float(vj[0])
+                J[row, cj + 1] = -w
+                J[row + 1, cj + 2] = -w
+                J[row + 2, cj] = w * 28.0
+        return J.tocsr()
+
+    if np.linalg.norm(residual(x0)) > 1.25 * np.linalg.norm(residual(x_orig)):
+        x0 = x_orig
+    base_cost = float(np.sum(np.minimum(residual(x_orig) ** 2, 16.0)))
+    fit = least_squares(residual, x0, jac=jac, loss="soft_l1", f_scale=2.5, max_nfev=30)
+    new_cost = float(np.sum(np.minimum(residual(fit.x) ** 2, 16.0)))
+    if not fit.success and new_cost >= base_cost * 0.99:
+        return group, False
+    if new_cost >= base_cost:
+        return group, False
+    refined = unpack(fit.x)
+    # Verify refined poses do not introduce new interior overlaps along constraint edges.
+    for (i, j), _ in edges:
+        Ai, ai = refined[i]
+        Bj, bj = refined[j]
+        if _overlap(shapes[i], shapes[j], Ai.T @ Bj, Ai.T @ (bj - ai)) > 0.04:
+            return group, False
+    return refined, True
 
 
 def _merge(shapes,candidates):
@@ -571,11 +714,11 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
     budget=16000 if not large else max(80000,n*64)
     step=max(2.,sum(2*sum(p.rgba.shape[:2]) for p in pieces)/budget)
     shapes=None
-    scales=[12,20,32] if not large else [5,9,14,22]
+    scales=[6,12,20,32] if not large else [5,9,14,22]
     candidates=[];tol=max(2.7,step*1.35)
     lattice={"attempted":False,"selected":False}
     spatial={}
-    indexed=n>64
+    indexed=n>=32
     pairs=[]
     lattice_only=False
     # Bound expensive fallbacks by their estimated descriptor and candidate
@@ -623,14 +766,13 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
                 component_owner[list(g)]=k
         if indexed:
             update("Indexing sparse multiscale scan contours and colors")
-            pairs=_indexed_pairs(shapes,forward,reverse,scales,keep=(6 if profile=="fast" else 10) if large else 10 if n<=128 else 8,component_owner=component_owner)
+            pairs=_indexed_pairs(shapes,forward,reverse,scales,keep=(6 if profile=="fast" else 10) if large else 16 if n<=128 else 8,component_owner=component_owner)
         else:
             pairs=[(i,j) for i in range(n) for j in range(i+1,n)]
         for z,(i,j) in enumerate(pairs):
             if z%max(1,len(pairs)//100)==0:
                 update(f"Matching scan contours {z+1}/{len(pairs)} candidate pairs")
-            pair_func=_pair_vectorized if large else _pair
-            for c in pair_func(shapes[i],shapes[j],forward[i],reverse[j],tol):
+            for c in _pair_vectorized(shapes[i],shapes[j],forward[i],reverse[j],tol):
                 candidates.append((c[0],i,j,*c[1:]))
         if large:
             # Preserve stronger intact-lattice evidence; then join components
@@ -655,7 +797,7 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
     # tree. Search a second model when these joins have weak local evidence.
     weak_contacts = sum(q.get("color_difference",0)>18 or q.get("contact_length",float("inf"))<25 or
                         q.get("median_gap",0)>2 for q in joins)
-    weak_small = n<=16 and weak_contacts>0
+    weak_small = (n<=16 and weak_contacts>0) or (bool(joins) and weak_contacts>=max(3,math.ceil(.55*len(joins))))
     requested = gap_recovery=="always"
     sparse_gap=n>MAX_GAP_PIECES
     if gap_recovery and 2<=n and gap_allowed and (requested or weak_small or exact_size<max(2,math.ceil(.60*n))):
@@ -700,15 +842,16 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
             # complementary geometry. A large weak contact tree is not
             # stronger evidence than a small confidence-verified component.
             rounded_damage=bool(deep.get("population_prior")) and exact_size<math.ceil(.60*n)
+            degenerated_exact=bool(joins) and weak_contacts>=max(2,math.ceil(.55*len(joins))) and exact_size<math.ceil(.60*n)
             members={shapes[i].fragment.id for i in cg[0]}
             supported=[j for j in cj if j["a"] in members and j["b"] in members
                        and (j.get("consensus_supported") or j.get("line_count",0)>=2 or j.get("contextual_growth"))]
             offset_verified=bool(deep.get("offset_recovery",{}).get("selected")) and bool(cj)
-            if rounded_damage or offset_verified or (supported and len(cg[0])>=len(groups[0])):
+            if rounded_damage or offset_verified or (supported and (len(cg[0])>=len(groups[0]) or (degenerated_exact and len(supported)>=2))):
                 groups,joins=cg,cj
                 assembly_model="classical-continuation"
                 deep["selected"]=True
-                deep["selection_reason"]="rounded damaged population; confidence before component size" if rounded_damage else ("verified curved offset seams" if offset_verified else "corroborated component")
+                deep["selection_reason"]="rounded damaged population; confidence before component size" if rounded_damage else ("verified curved offset seams" if offset_verified else ("degenerated exact tree replaced by corroborated continuation" if degenerated_exact and len(cg[0])<exact_size else "corroborated component"))
                 recovery["selected"]=False
     # Do not fall back to isolated approximate-contact pairs merely because
     # a sparse damaged search returned no corroborated seam. In particular,
@@ -722,6 +865,39 @@ def reconstruct(pieces,out:Path,report,update=lambda _:None,*,pixel_cap=8_000_00
         groups=[{i:(np.eye(2),np.zeros(2))} for i in range(n)]
         report["warnings"].append("Approximate pairs lacked independent damage-recovery support; retaining unanchored fragments instead of guessing.")
     report["deep_recovery"]=deep
+    if not lattice_only and len(groups[0])>=8 and joins:
+        # Prune uncorroborated degree-1 leaf fragments with strong color contradiction.
+        m_ids={shapes[i].fragment.id for i in groups[0]}
+        deg=Counter()
+        leaf_edge={}
+        for q in joins:
+            if q["a"] in m_ids and q["b"] in m_ids:
+                deg[q["a"]]+=1;deg[q["b"]]+=1
+                leaf_edge[q["a"]]=q;leaf_edge[q["b"]]=q
+        id_to_ix={shapes[i].fragment.id:i for i in groups[0]}
+        pruned_leaves=[]
+        for pid,d_cnt in deg.items():
+            if d_cnt!=1:continue
+            e=leaf_edge[pid]
+            if (not e.get("loop_support") and not e.get("consensus_supported")
+                    and e.get("color_difference",0.)>28. and e.get("profile_similarity",1.)<.15):
+                pruned_leaves.append(pid)
+        if 0<len(pruned_leaves)<len(groups[0])-2:
+            main_pruned=dict(groups[0])
+            pruned_set=set(pruned_leaves)
+            for pid in pruned_leaves:
+                ix_p=id_to_ix[pid]
+                main_pruned.pop(ix_p,None)
+                groups.append({ix_p:(np.eye(2),np.zeros(2))})
+            groups[0]=main_pruned
+            joins=[q for q in joins if q["a"] not in pruned_set and q["b"] not in pruned_set]
+            report["leaf_outliers_pruned"]=len(pruned_leaves)
+    if (not lattice_only and not recovery["selected"] and not deep["selected"]
+            and 3<=len(groups[0])<=256 and candidates):
+        refined,did_refine=_refine_scan_component(shapes,groups[0],candidates)
+        if did_refine:
+            groups=[refined,*groups[1:]]
+            report["pose_graph_refined"]=True
     update("Rendering scan reconstruction")
     main=groups[0]
     if len(groups)>1:

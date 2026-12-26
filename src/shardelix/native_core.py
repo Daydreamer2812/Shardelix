@@ -30,6 +30,8 @@ if _mode!="python":
                     lib.fl_arc_votes.argtypes=[ptr,I,I,I,I,I,I];lib.fl_arc_votes.restype=ptr
                 if hasattr(lib,"fl_lattice_contact"):
                     lib.fl_lattice_contact.argtypes=[ptr,I,I,ptr,I,I,I,I,I,ptr];lib.fl_lattice_contact.restype=I
+                if hasattr(lib,"fl_reciprocal_links"):
+                    lib.fl_reciprocal_links.argtypes=[ptr,ptr,ptr,I,I];lib.fl_reciprocal_links.restype=ptr
                 _lib=lib;break
             except OSError:pass
 def backend():
@@ -134,4 +136,29 @@ def lattice_contact(a,b,r,t):
         A=np.ascontiguousarray(a,dtype=np.uint8);B=np.ascontiguousarray(b,dtype=np.uint8)
         raw=_array(_bridge.latticeContact(_js(A),*A.shape[:2],_js(B),*B.shape[:2],int(r),int(t[0]),int(t[1])),np.float64)
         return tuple(map(float,raw)) if raw.size else False
+    return None
+
+def reciprocal_links(idx,support,margin):
+    """C++20 reciprocal link extraction & sort; None if kernel unavailable."""
+    if _lib is not None and hasattr(_lib,"fl_reciprocal_links"):
+        a=np.ascontiguousarray(idx,dtype=np.int32)
+        s=np.ascontiguousarray(support,dtype=np.int32)
+        mg=np.ascontiguousarray(margin,dtype=np.float32)
+        m,keep=a.shape
+        if not m:return np.empty((0,5),np.int32)
+        p=_lib.fl_reciprocal_links(_ptr(a),_ptr(s),_ptr(mg),m,keep)
+        if not p:return None
+        try:
+            n=C.c_int32.from_address(p).value
+            if n<=1:return np.empty((0,5),np.int32)
+            return np.ctypeslib.as_array((C.c_int32*n).from_address(p))[1:].reshape(-1,5).copy()
+        finally:_lib.fl_free(p)
+    if _bridge is not None and hasattr(_bridge,"reciprocalLinks"):
+        a=np.ascontiguousarray(idx,dtype=np.int32)
+        s=np.ascontiguousarray(support,dtype=np.int32)
+        mg=np.ascontiguousarray(margin,dtype=np.float32)
+        m,keep=a.shape
+        if not m:return np.empty((0,5),np.int32)
+        raw=_array(_bridge.reciprocalLinks(_js(a),_js(s),_js(mg),m,keep),np.int32)
+        return raw[1:].reshape(-1,5) if raw.size>1 else np.empty((0,5),np.int32)
     return None

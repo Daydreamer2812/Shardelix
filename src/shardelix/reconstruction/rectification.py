@@ -107,28 +107,38 @@ def _rectify(a, grid_cell=None, sampling=1, return_affine=False,cubic_a=-1.):
         # Bound work for very large contours; deterministic subsample.
         if len(pt)>2500:sel=np.linspace(0,len(pt)-1,2500,dtype=int);pt=pt[sel];gr=gr[sel]
         phase_scale=2*np.pi/sampling
+        gmag_total=float(np.sum(np.hypot(gr[:,0],gr[:,1])))+1e-9
         def lattice(th,parts=False):
             c,s=np.cos(th),np.sin(th)
             u=c*pt[:,0]+s*pt[:,1];v=-s*pt[:,0]+c*pt[:,1]
             gu=c*gr[:,0]+s*gr[:,1];gv=-s*gr[:,0]+c*gr[:,1]
-            # Soft assignments suppress corner responses and off-axis runs.
-            wu=np.abs(gu)**4/(gu*gu+gv*gv+1e-6)**1.5
-            wv=np.abs(gv)**4/(gu*gu+gv*gv+1e-6)**1.5
+            # Sharp axis assignments and total-gradient regularization prevent
+            # diagonal contours from inflating weak off-axis harmonics.
+            g2=gu*gu+gv*gv+1e-6
+            wu=np.abs(gu)**6/(g2**2.5)
+            wv=np.abs(gv)**6/(g2**2.5)
             zu=np.sum(wu*np.exp(1j*phase_scale*u));zv=np.sum(wv*np.exp(1j*phase_scale*v))
-            score=(abs(zu)+abs(zv))/(wu.sum()+wv.sum()+1e-9)
+            score=(abs(zu)+abs(zv))/(wu.sum()+wv.sum()+.18*gmag_total)
             return (score,np.angle(zu)/phase_scale,np.angle(zv)/phase_scale) if parts else score
         z=gr[:,0]+1j*gr[:,1]
         theta0=float(np.angle(np.sum(z**4/(np.abs(z)**3+1e-6)))/4)
-        # Global angle search, then bounded continuous refinement; fine step
-        # for large contours, with an upper bound on tested hypotheses.
+        # Global angle search, then bounded continuous refinement across top
+        # separated peaks; fine step for large contours.
         extent=max(np.ptp(pt[:,0]),np.ptp(pt[:,1]),1)
         step=float(np.clip(sampling/extent*.50,.008,.035))
         offsets=np.arange(-np.pi/4,np.pi/4,step)
         vals=np.array([lattice(theta0+q) for q in offsets])
         from scipy.optimize import minimize_scalar
-        opt_theta=theta0+offsets[int(vals.argmax())]
-        opt=minimize_scalar(lambda q:-lattice(q),bounds=(opt_theta-step,opt_theta+step),method="bounded",options={"xatol":1e-5})
-        theta=float((opt.x+np.pi/4)%(np.pi/2)-np.pi/4)
+        n_off=len(vals)
+        peaks=[i for i in range(n_off) if vals[i]>=vals[(i-1)%n_off] and vals[i]>=vals[(i+1)%n_off]]
+        if not peaks:peaks=[int(vals.argmax())]
+        peaks.sort(key=lambda i:-vals[i])
+        best_opt=None
+        for idx_p in peaks[:3]:
+            cand_th=theta0+offsets[idx_p]
+            opt=minimize_scalar(lambda q:-lattice(q),bounds=(cand_th-step,cand_th+step),method="bounded",options={"xatol":1e-5})
+            if best_opt is None or opt.fun<best_opt.fun:best_opt=opt
+        theta=float((best_opt.x+np.pi/4)%(np.pi/2)-np.pi/4)
         _,phase_u,phase_v=lattice(theta,True)
     co,si=np.cos(theta),np.sin(theta)
     if grid_cell:
@@ -144,20 +154,25 @@ def _rectify(a, grid_cell=None, sampling=1, return_affine=False,cubic_a=-1.):
         u=axis(phase_u,co*xx+si*yy);v=axis(phase_v,-si*xx+co*yy)
     U,V=np.meshgrid(u,v)
     X=cx+co*U-si*V;Y=cy+si*U+co*V
-    # Interpolate premultiplied RGB with alpha and divide, avoiding black halos.
     coords=[Y,X]
     aa=map_coordinates(alpha,coords,order=1,mode="grid-constant",cval=0,prefilter=False)
-    rgb=np.stack([map_coordinates(a[:,:,c].astype(np.float32)*alpha,coords,order=1,mode="grid-constant",cval=0,prefilter=False) for c in range(3)],axis=-1)
     mask=np.ones(aa.shape,bool) if grid_cell else _inverse_binary_mask(alpha,aa,u,v,cx,cy,co,si,cubic_a) if sampling==1 else aa>=.5
     if not mask.any():raise ValueError("Could not normalize fragment")
-    # Border samples can land outside the crop; use nearest valid color only for
-    # cells whose shape is known, and record the unsupported fraction separately.
-    if grid_cell and (aa<.08).any() and (aa>=.08).any():
-        from scipy.ndimage import distance_transform_edt
-        ind=distance_transform_edt(aa<.08,return_distances=False,return_indices=True)
-        invalid=aa<.08;rgb[invalid]=rgb[tuple(ind[:,invalid])];aa[invalid]=aa[tuple(ind[:,invalid])]
+    # Foreground-extended bicubic RGB resampling preserves crisp boundary
+    # gradients without dark-padding halos or low-alpha quantization noise.
+    from scipy.ndimage import distance_transform_edt
+    clean=alpha>=.5
+    if not clean.any():clean=alpha>=.08
+    if not clean.any():clean=alpha>.005
+    rgb_src=a[:,:,:3].astype(np.float32)
+    if not clean.all():
+        ind_fg=distance_transform_edt(~clean,return_distances=False,return_indices=True)
+        rgb_ext=rgb_src[ind_fg[0],ind_fg[1]]
+    else:
+        rgb_ext=rgb_src
+    rgb_out=np.stack([map_coordinates(rgb_ext[:,:,c],coords,order=3,mode="nearest") for c in range(3)],axis=-1)
     b=np.zeros((*aa.shape,4),np.uint8)
-    b[:,:,:3]=np.clip(np.rint(rgb/np.maximum(aa[:,:,None],.001)),0,255).astype(np.uint8)
+    b[:,:,:3]=np.clip(np.rint(rgb_out),0,255).astype(np.uint8)
     b[:,:,3]=mask*255;b[~mask]=0
     yy2,xx2=np.nonzero(mask);b=b[yy2.min():yy2.max()+1,xx2.min():xx2.max()+1].copy()
     if not return_affine:return b,float(np.degrees(theta))

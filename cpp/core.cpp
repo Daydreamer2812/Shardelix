@@ -274,4 +274,48 @@ FL_EXPORT int fl_rerank(const float* e,const float* g,const float* f,const float
     }
     return 1;
 }
+// Reciprocal link extraction and deterministic sorting in C++20.
+// Emits sorted rows of 5 int32s: [a, b, loop, rank_a, rank_b] in descending strength order.
+FL_EXPORT int32_t* fl_reciprocal_links(const int32_t* idx,const int32_t* support,
+                                       const float* margin,int m,int keep) {
+    if(!idx||!support||!margin||m<=0||keep<1||keep>256)return nullptr;
+    struct Link{double strength;int32_t a,b,loop,ra,rb;};
+    try{
+        std::vector<Link> links;
+        links.reserve(size_t(m));
+        for(int rank=0;rank<keep;++rank){
+            for(int a=0;a<m;++a){
+                int b=idx[int64_t(a)*keep+rank];
+                if(b<=a||b>=m)continue;
+                int r=-1;
+                const int32_t* brow=idx+int64_t(b)*keep;
+                for(int k=0;k<keep;++k){if(brow[k]==a){r=k;break;}}
+                if(r<0)continue;
+                int32_t lp=support[int64_t(a)*keep+rank];
+                if(rank+r>0&&lp==0)continue;
+                double conf=(rank==0&&r==0)?double(std::min(margin[a],margin[b])):0.;
+                int32_t lpc=std::min(lp,4);
+                double strength=conf+0.45*double(lpc)-0.12*double(rank+r);
+                if(strength<=0.)continue;
+                links.push_back({strength,a,b,lp,rank,r});
+            }
+        }
+        std::sort(links.begin(),links.end(),[](const Link& x,const Link& y){
+            if(x.strength!=y.strength)return x.strength>y.strength;
+            if(x.a!=y.a)return x.a<y.a;
+            return x.b<y.b;
+        });
+        int64_t total=1+5*int64_t(links.size());
+        if(total>std::numeric_limits<int32_t>::max())return nullptr;
+        auto* out=static_cast<int32_t*>(std::malloc(size_t(total)*sizeof(int32_t)));
+        if(!out)return nullptr;
+        out[0]=int32_t(total);
+        int32_t* p=out+1;
+        for(const auto& q:links){
+            p[0]=q.a;p[1]=q.b;p[2]=q.loop;p[3]=q.ra;p[4]=q.rb;
+            p+=5;
+        }
+        return out;
+    }catch(const std::bad_alloc&){return nullptr;}
+}
 }

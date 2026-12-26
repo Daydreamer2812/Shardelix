@@ -154,6 +154,22 @@ class PhysicalDocumentWorkflowTests(unittest.TestCase):
         self.assertFalse(d["applied"])
         self.assertFalse(offsets.any())
 
+    def test_pixel_edge_extrapolation_recovers_contiguous_strips(self):
+        from scipy.ndimage import gaussian_filter
+        from shardelix.reconstruction.strips.physical import _stroke_order
+
+        rng=np.random.default_rng(42)
+        page=gaussian_filter(rng.random((320,256),dtype=np.float32),sigma=(2.,2.))
+        page=(page-page.min())/(page.max()-page.min())
+        strips=[page[:,i*32:(i+1)*32] for i in range(8)]
+        shuffled=rng.permutation(len(strips))
+        order,matching=_stroke_order([strips[i] for i in shuffled],"balanced",lambda _:None)
+        recovered=[int(shuffled[i]) for i in order]
+        correct=max(sum(b==a+1 for a,b in zip(recovered,recovered[1:])),
+                    sum(b==a-1 for a,b in zip(recovered,recovered[1:])))
+        self.assertEqual(correct,7)
+        self.assertEqual(matching["cut_loss_hypotheses"]["selected"],"edge-extrapolation")
+
     def test_high_resolution_matching_preserves_horizontal_detail_when_requested(self):
         from shardelix.reconstruction.strips.physical import _matching_scale
         im=np.random.default_rng(83).random((200,41),dtype=np.float32)

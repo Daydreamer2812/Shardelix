@@ -118,6 +118,11 @@ def solve_classic(pieces,shape,cut="random",grid=None,rotations=False,
                 dd.update(gap)
                 if objective(pieces,pp,shape)>objective(pieces,poses,shape):
                     poses=pp;diag={**diag,**dd,"algorithm":"exact-frontier-v7"}
+            elif not grid and cut in {"jigsaw","wavy"} and len(poses)<.70*len(pieces) and 8<=len(pieces)<=2048:
+                from shardelix.reconstruction.irregular.macro_jigsaw import solve_macro_jigsaw
+                mp,md=solve_macro_jigsaw(pieces,shape,rotations)
+                if objective(pieces,mp,shape)>objective(pieces,poses,shape)+1e-6:
+                    prev_placed=len(poses);poses=mp;diag={**md,"prior_placed":prev_placed}
         return poses,{**diag,"blind_objective":objective(pieces,poses,shape),
                       "runtime_seconds":time.perf_counter()-start}
     from shardelix.reconstruction.tiles.consensus import solve_consensus_grid,edge_costs,score_grid
@@ -136,8 +141,8 @@ def solve_classic(pieces,shape,cut="random",grid=None,rotations=False,
     trials=[{"params":{"strategy":"consensus",**c},"blind_grid_energy":score,"placed":len(poses)}]
     uncertain=diag.get("anchor_pieces",len(pieces))<.96*len(pieces)
     if auto_tune and not params and uncertain:
-        # Diversity in gradient weighting and confidence thresholds.
-        for cc in [{"gradient":.85,"strict":.18},{"gradient":.35,"strict":.30}]:
+        # Diversity in gradient weighting, multi-pixel slope (depth=3), 3x3 MGC, and confidence.
+        for cc in [{"gradient":.85,"strict":.18},{"gradient":.35,"strict":.30},{"depth":3,"gradient":.75,"strict":.18},{"metric":"mgc3","gradient":.65,"strict":.18}]:
             pp,dd=solve_consensus_grid(pieces,shape,grid,rotations,**cc)
             ss=score_grid(pieces,pp,shape,grid,rotations,raw)
             if not np.isfinite(ss):ss=1e8
@@ -187,30 +192,48 @@ def _solve_large_irregular(pieces,shape,cut,rotations,auto_tune,start):
     # component-packing fallback on thousands of unresolved fragments.
     from shardelix.reconstruction.irregular.lattice import solve_geometry
     from shardelix.reconstruction.irregular.frontier import complete_frontier
+    from shardelix.reconstruction.irregular.macro_jigsaw import snap_to_straight_walls
     best=None
+    med_side=float(np.median([min(p.mask.shape) for p in pieces]))
+    k_small=max(12,min(18,int(round(med_side*1.1))))
+    k_med=max(14,min(24,int(round(med_side*1.3))))
     # Smooth jigsaw edges generate repeated arc codes; verify full seam
     # photometry and collision before committing a rigid merge.
     if cut in {"jigsaw","wavy"}:
-        pp,dd=solve_verified(pieces,shape,rotations,k=16,max_bucket=14,pack=False)
+        pp,dd=solve_verified(pieces,shape,rotations,k=k_small,max_bucket=14,pack=False)
         score=objective(pieces,pp,shape);best=(score,pp,dd)
     if best is None or (auto_tune and len(best[1])<.98*n):
-        for kk in (18,24) if auto_tune and cut=="jagged" else (18,):
-            pp,dd=solve_geometry(pieces,shape,rotations,k=kk,min_votes=2,max_bucket=8)
+        ks=(k_small,k_med) if (auto_tune and cut=="jagged" and k_med!=k_small and n<=4096) else (k_small,)
+        for kk in ks:
+            pp,dd=solve_geometry(pieces,shape,rotations,k=kk,min_votes=2,max_bucket=10 if k_small<14 else 8)
             if rotations:pp=orient_to_canvas(pieces,pp,shape)
             pp,filled=exact_holes(pieces,pp,shape,rotations)
             score=objective(pieces,pp,shape)
             if best is None or score>best[0]:best=(score,pp,dd)
             if len(pp)>=.98*n:break
     if cut in {"random","custom"} and auto_tune and len(best[1])<.97*n:
-        pp,dd=solve_verified(pieces,shape,rotations,k=16,max_bucket=14,pack=False)
+        pp,dd=solve_verified(pieces,shape,rotations,k=k_small,max_bucket=14,pack=False)
         score=objective(pieces,pp,shape)
         if score>best[0]:best=(score,pp,dd)
     score,pp,dd=best
+    if auto_tune and cut in {"jigsaw","wavy"} and len(pp)<.70*n and n<=2048:
+        from shardelix.reconstruction.irregular.macro_jigsaw import solve_macro_jigsaw
+        mp,md=solve_macro_jigsaw(pieces,shape,rotations)
+        ms=objective(pieces,mp,shape)
+        if ms>score+1e-6:
+            pp,score,dd=mp,ms,{**md,"prior_placed":len(best[1]),"prior_objective":best[0]}
+    wall_locked=bool(dd.get("wall_locked"))
+    if auto_tune and pp and not wall_locked and len(pp)<n:
+        sp,did_lock=snap_to_straight_walls(pieces,pp,shape,rotations)
+        if did_lock and objective(pieces,sp,shape)>=score-.01:
+            pp,ex=exact_holes(pieces,sp,shape,rotations)
+            wall_locked=True;dd={**dd,"wall_locked":True,"extra_exact_holes":dd.get("extra_exact_holes",0)+ex}
+            score=objective(pieces,pp,shape)
     if .85*n<=len(pp)<n:
-        pp0,ff=complete_frontier(pieces,pp,shape,rotations,rounds=6)
+        pp0,ff=complete_frontier(pieces,pp,shape,rotations,rounds=6,wall_locked=wall_locked)
         ss=objective(pieces,pp0,shape)
         if ss>score:pp,score,dd=pp0,ss,{**dd,**ff}
-    return pp,{**dd,"algorithm":"bounded-mask-graph-v8","mode":"blind",
+    return pp,{**dd,"algorithm":dd.get("algorithm","bounded-mask-graph-v8"),"mode":"blind",
                "source_reference_used":False,"auto_tune":auto_tune,
                "runtime_seconds":time.perf_counter()-start,"blind_objective":score}
 
